@@ -319,3 +319,6 @@ nav button:active { transform: scale(.88); }
 .taste .chips:has(.dishchoice, .own) { display: grid; max-height: 320px; }
 .dishchoice { text-align: left; padding: 12px 14px; border-radius: 16px; }
 .own { display: grid; gap: 8px; }
+.namecheck { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: .9rem; }
+.mebtn { font-weight: 800; }
+header.row > div:last-child { white-space: nowrap; }

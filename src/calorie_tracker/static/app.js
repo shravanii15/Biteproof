@@ -209,7 +209,7 @@ function tour() {
     ["nav [data-tab=menu]", "Menu X-Ray", "Eating out? Photograph the menu to see what's in each dish."],
     ["nav [data-tab=passport]", "Taste Passport", "Add dishes you love. Menus mark your likely picks, and trips get suggestions."],
     ["nav [data-tab=progress]", "Your progress", "A calendar of your days. Tap one to see what you ate and print it as a Bite Receipt."],
-    ["nav [data-tab=me]", "Make it yours", "Change your goal or theme, and wake Bitey for reminders."],
+    [".mebtn", "Make it yours", "Change your goal or theme, and wake Bitey for reminders."],
   ].filter(([selector]) => document.querySelector(selector));
   const hole = h("div", { className: "hole" });
   const card = h("div", { className: "card tourcard", role: "dialog", ariaLabel: "App tour" });
@@ -525,10 +525,11 @@ async function showToday() {
   app.replaceChildren(
     h("header", { className: "row" },
       h("div", {}, h("div", { className: "dim" }, `${hello} ${userName} ${wave}`), h("h1", {}, title),
-        h("div", { className: "date" }, start.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" }))),
+        h("div", { className: "date" }, start.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" }))),
       h("div", {},
         h("button", { className: "pill", ariaLabel: "Previous day", onclick: () => move(-1) }, "‹"), " ",
-        h("button", { className: "pill", ariaLabel: "Next day", disabled: dayOffset === 0, onclick: () => move(1) }, "›"))),
+        h("button", { className: "pill", ariaLabel: "Next day", disabled: dayOffset === 0, onclick: () => move(1) }, "›"), " ",
+        h("button", { className: "pill mebtn", ariaLabel: "Me: your goal, reminders and settings", onclick: () => show("me") }, "✨ Me"))),
     hero,
     targets ? "" : h("button", { className: "card setup", onclick: () => quiz() }, "🎯 Take the 30-second quiz to get your daily number →"),
     snapButton(),
@@ -1022,13 +1023,13 @@ async function verdict(box, food) {
 }
 
 // The day as a shop receipt, drawn as an image so it can be shared.
-// It carries meals and the day's budget only: no name, weight or other body details.
-async function drawReceipt(meals, day, targets) {
+// It carries a first name (optional), meals and the day's budget: no weight or body details.
+async function drawReceipt(meals, day, targets, owner) {
   const ordered = [...meals].reverse();
   const sum = (items) => Math.round(items.reduce((s, i) => s + i.kcal, 0));
   const total = sum(ordered.flatMap((m) => m.items));
   const width = 720;
-  const height = 560 + ordered.length * 92 + (targets ? 100 : 0);
+  const height = 640 + ordered.length * 92 + (targets ? 100 : 0);
   const canvas = h("canvas", { width, height });
   const c = canvas.getContext("2d");
   await document.fonts.load('italic 72px "Instrument Serif"').catch(() => {});
@@ -1057,8 +1058,11 @@ async function drawReceipt(meals, day, targets) {
   c.fillStyle = "#14121f";
   c.fillText("biteproof", width / 2, 115);
   text(day.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" }).toUpperCase(), width / 2, 165, 24, "center");
-  rule(210);
-  let y = 265;
+  if (owner) text(`SERVED TO: ${owner.toUpperCase().slice(0, 28)}`, width / 2, 207, 28, "center", "bold");
+  const printed = new Date().toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
+  text(`printed ${printed}`, width / 2, owner ? 243 : 207, 20, "center");
+  rule(290);
+  let y = 345;
   for (const meal of ordered) {
     let title = (meal.name || mealTitle(meal.items)).toUpperCase();
     c.font = "bold 28px ui-monospace, Menlo, Consolas, monospace";
@@ -1094,17 +1098,30 @@ async function drawReceipt(meals, day, targets) {
 }
 
 async function showReceipt(meals, day, targets) {
-  const canvas = await drawReceipt(meals, day, targets);
-  const blob = await new Promise((done) => canvas.toBlob(done, "image/png"));
-  const file = new File([blob], "bite-receipt.png", { type: "image/png" });
-  const url = URL.createObjectURL(blob);
-  const canShare = navigator.canShare?.({ files: [file] });
-  const send = canShare
-    ? h("button", { className: "cta", onclick: () => navigator.share({ files: [file] }).catch(() => {}) }, "Share it ↗")
-    : h("a", { className: "cta linkcta", href: url, download: file.name }, "Save image ⬇");
+  const image = h("img", { className: "receipt", alt: "Your meals for the day as a receipt" });
+  const action = h("div");
+  const named = h("input", { type: "checkbox", checked: localStorage.getItem("receiptName") !== "off" });
+  let url;
+  const draw = async () => {
+    const canvas = await drawReceipt(meals, day, targets, named.checked ? userName : "");
+    const blob = await new Promise((done) => canvas.toBlob(done, "image/png"));
+    const file = new File([blob], "bite-receipt.png", { type: "image/png" });
+    URL.revokeObjectURL(url);
+    url = URL.createObjectURL(blob);
+    image.src = url;
+    // the image is ready before the tap, as iPhones require for sharing
+    action.replaceChildren(navigator.canShare?.({ files: [file] })
+      ? h("button", { className: "cta", onclick: () => navigator.share({ files: [file] }).catch(() => {}) }, "Share it ↗")
+      : h("a", { className: "cta linkcta", href: url, download: file.name }, "Save image ⬇"));
+  };
+  named.onchange = () => {
+    localStorage.setItem("receiptName", named.checked ? "on" : "off");
+    draw();
+  };
+  await draw();
   sheet.replaceChildren(
     h("div", { className: "row" }, h("h2", {}, "Bite Receipt"), h("button", { ariaLabel: "Close", onclick: () => sheet.close() }, "✕")),
-    h("img", { className: "receipt", src: url, alt: "Your meals for the day as a receipt" }), send);
+    h("label", { className: "namecheck" }, named, " Show my name"), image, action);
   sheet.onclose = () => { URL.revokeObjectURL(url); sheet.onclose = null; };
   sheet.showModal();
 }
