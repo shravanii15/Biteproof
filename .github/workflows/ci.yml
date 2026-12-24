@@ -10,4 +10,5 @@ jobs:
           python-version: "3.12"
       - run: pip install -e ".[dev]"
       - run: pytest
+      - run: python -m calorie_tracker.ingest --from-dir tests/fixtures
       - run: dbt build --project-dir dbt --profiles-dir dbt

@@ -1,0 +1,13 @@
+id,fdc_id,seq_num,amount,measure_unit_id,portion_description,modifier,gram_weight,data_points,footnote,min_year_acquired
+299400,2707709,5,,9999,"1 slice, snack-size",62014,10.0,,,
+299401,2707709,6,,9999,1 cubic inch,51000,3.2,,,
+299396,2707709,1,,9999,1 small or thin/very thin slice,64354,24.0,,,
+299399,2707709,4,,9999,"1 slice, crust not eaten",62011,16.0,,,
+299397,2707709,2,,9999,1 medium or regular slice,64355,36.0,,,
+299398,2707709,3,,9999,1 large or thick slice,61039,43.0,,,
+299402,2707709,7,,9999,Quantity not specified,90000,36.0,,,
+306096,2709223,2,,9999,1 fruit,60813,150.0,,,
+306099,2709223,5,,9999,Quantity not specified,90000,30.0,,,
+306098,2709223,4,,9999,"1 cup, mashed or pureed",10119,230.0,,,
+306097,2709223,3,,9999,1 cup,10205,150.0,,,
+306095,2709223,1,,9999,1 slice,61935,15.0,,,
