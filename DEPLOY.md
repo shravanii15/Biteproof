@@ -61,7 +61,8 @@ In [Google Cloud Console](https://console.cloud.google.com/):
 
 1. **New > Blueprint**, connect your GitHub repository. Render reads
    `render.yaml`.
-2. Fill in `GOOGLE_CLIENT_ID` (step 4) and `DATABASE_URL` (the value in `.env.neon`).
+2. Fill in `DATABASE_URL` (the value in `.env.neon`). The Google client ID is
+   already in `render.yaml`; change it there if you use your own.
 3. Deploy. The first build downloads the USDA data and takes several minutes.
 4. Copy your site's address, such as `https://biteproof.onrender.com`.
 5. Back in Google Cloud, add that address to **Authorized JavaScript origins**

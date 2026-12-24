@@ -8,6 +8,6 @@ services:
     healthCheckPath: /health
     envVars:
       - key: GOOGLE_CLIENT_ID
-        sync: false
+        value: 919557948199-fhn3vqttmdunvqho9uhdj199e87l9hbu.apps.googleusercontent.com  # public
       - key: DATABASE_URL
         sync: false
