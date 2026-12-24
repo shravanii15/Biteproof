@@ -4,7 +4,7 @@ services:
     name: biteproof
     runtime: docker
     plan: free
-    region: singapore   # keep in the same region as the Neon database
+    region: virginia    # keep in the same region as the Neon database
     healthCheckPath: /health
     envVars:
       - key: GOOGLE_CLIENT_ID

@@ -21,11 +21,11 @@ Open the repository's **Actions** tab and wait for the CI run to pass.
 
 ## 2. Create the database on Neon
 
-1. New project, on the free plan. Pick the region **Asia Pacific (Singapore)**,
+1. New project, on the free plan. Pick the region **US East (N. Virginia)**,
    or another one if you also change `region` in `render.yaml`.
 2. Open **Connect**, turn **connection pooling off**, and copy the connection
    string. It looks like
-   `postgresql://OWNER:OWNER_PASSWORD@ep-xxxx.ap-southeast-1.aws.neon.tech/neondb?sslmode=require`.
+   `postgresql://OWNER:OWNER_PASSWORD@ep-xxxx.us-east-1.aws.neon.tech/neondb?sslmode=require`.
    This is the **owner** string. It can read everyone's data, so it stays on
    your laptop.
 
