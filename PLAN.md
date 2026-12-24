@@ -9,7 +9,7 @@
 - **What it does:** uploads a food photo and asks Gemini for calories and advice.
 - **Problems (from reading the code, not running it):** nutrition numbers come
   straight from an LLM; it calls `gemini-1.5-flash`, which is likely retired;
-  submitting without an image raises an error; an API key is committed in `.env`.
+  submitting without an image raises an error.
 - **Decision:** reuse no code.
 
 ### REA (MIT, Copyright 2026 morluto)
