@@ -1,5 +1,7 @@
 const app = document.getElementById("app");
 const nav = document.getElementById("nav");
+let scan = null; // the last menu scan, kept while the app is open
+let goal = "protein";
 const sheet = document.getElementById("sheet");
 const COLORS = { protein_g: "var(--pink)", carbs_g: "var(--sky)", fat_g: "var(--violet)" };
 const LABELS = { protein_g: "Protein", carbs_g: "Carbs", fat_g: "Fat" };
@@ -42,7 +44,8 @@ async function api(path, { method = "GET", body } = {}) {
     throw new Error("signed out");
   }
   if (!response.ok) {
-    toast("That didn't work, try again");
+    const detail = response.status === 429 || response.status === 503 ? (await response.json()).detail : null;
+    toast(detail || "That didn't work, try again");
     throw new Error(`${response.status} ${path}`);
   }
   return response.status === 204 ? null : response.json();
@@ -90,7 +93,7 @@ function start(name) {
 function show(next) {
   tab = next;
   for (const b of nav.children) b.toggleAttribute("aria-current", b.dataset.tab === tab);
-  ({ today: showToday, add: showAdd, me: showMe })[tab]();
+  ({ today: showToday, add: showAdd, menu: showMenu, me: showMe })[tab]();
 }
 
 function dayRange() {
@@ -104,8 +107,11 @@ function dayRange() {
 
 async function showToday() {
   const { start, end } = dayRange();
-  const meals = await api(`/api/meals?start=${start.toISOString()}&end=${end.toISOString()}`);
+  const weekStart = new Date(start);
+  weekStart.setDate(weekStart.getDate() - 6);
+  const week = await api(`/api/meals?start=${weekStart.toISOString()}&end=${end.toISOString()}`);
   if (tab !== "today") return;
+  const meals = week.filter((m) => new Date(m.eaten_at) >= start);
   const items = meals.flatMap((m) => m.items);
   const total = (key) => items.reduce((sum, i) => sum + i[key], 0);
 
@@ -139,10 +145,111 @@ async function showToday() {
       return h("div", { className: "card" }, h("b", {}, `${Math.round(total(key))}g`),
         h("span", { className: "dim" }, dot, LABELS[key]));
     })),
+    h("button", { className: "banner", onclick: () => show("menu") },
+      h("span", { className: "big" }, "📸"),
+      h("span", {}, h("strong", {}, "Eating out?"), h("div", {}, "Scan the menu, see what's in every dish"))),
+    h("h2", {}, "Last 7 days"),
+    weekChart(week, start),
     h("h2", {}, "Your plates"),
     meals.length ? h("div", {}, meals.map(mealCard))
       : h("div", { className: "card dim" }, "Nothing here yet. Tap ＋ and feed the tracker 🍜"),
   );
+}
+
+function weekChart(meals, lastDay) {
+  const days = [...Array(7)].map((_, n) => {
+    const day = new Date(lastDay);
+    day.setDate(day.getDate() - (6 - n));
+    const kcal = meals.filter((m) => new Date(m.eaten_at).toDateString() === day.toDateString())
+      .flatMap((m) => m.items).reduce((sum, i) => sum + i.kcal, 0);
+    return { day, kcal };
+  });
+  const top = Math.max(...days.map((d) => d.kcal), 1);
+  return h("div", { className: "card week" }, days.map(({ day, kcal }) => {
+    const bar = h("i");
+    bar.style.height = `${Math.round((kcal / top) * 90) + 3}px`;
+    return h("div", {}, h("small", {}, kcal ? String(Math.round(kcal)) : ""), bar,
+      h("span", {}, day.toLocaleDateString(undefined, { weekday: "narrow" })));
+  }));
+}
+
+// phone photos are large; shrink before uploading
+async function shrink(file) {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+  const canvas = h("canvas", { width: Math.round(bitmap.width * scale), height: Math.round(bitmap.height * scale) });
+  canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL("image/jpeg", 0.85).split(",")[1];
+}
+
+function showMenu() {
+  const results = h("div");
+  const input = h("input", { type: "file", accept: "image/*", hidden: true });
+  const pick = h("button", { className: "cta", onclick: () => input.click() }, scan ? "Scan another menu" : "📸 Take or choose a photo");
+  input.onchange = async () => {
+    if (!input.files[0]) return;
+    pick.disabled = true;
+    results.replaceChildren(h("div", { className: "card scanning" }, h("span", { className: "big" }, "🔍"),
+      h("p", {}, "Reading the menu and looking up every ingredient…"), h("p", { className: "dim" }, "About 15 seconds")));
+    try {
+      const data = await shrink(input.files[0]);
+      scan = await api("/api/menu", { method: "POST", body: { mime_type: "image/jpeg", data } });
+    } catch {
+      results.replaceChildren(h("p", { className: "dim" }, "Couldn't scan that one. Try a clear, straight photo."));
+      pick.disabled = false;
+      return;
+    }
+    if (tab === "menu") showMenu();
+  };
+  app.replaceChildren(
+    h("h1", {}, "Menu ", h("span", { className: "grad" }, "X-Ray")),
+    h("p", { className: "dim" }, "Estimates from USDA data for a typical serving. The restaurant's recipe may differ."),
+    h("p", { className: "dim" }, "Your photo goes to Google's free AI, which may use it to improve its products. Photograph only the menu."),
+    input, pick, results,
+  );
+  if (scan) drawDishes(results);
+}
+
+const middle = (dish, key) => dish.typical[key];
+const GOALS = {
+  protein: { label: "💪 Most protein", sort: (a, b) => middle(b, "protein_g") - middle(a, "protein_g") },
+  ratio: { label: "⚡ Protein per kcal", sort: (a, b) => middle(b, "protein_g") / (middle(b, "kcal") || 1) - middle(a, "protein_g") / (middle(a, "kcal") || 1) },
+  light: { label: "🥗 Lightest", sort: (a, b) => middle(a, "kcal") - middle(b, "kcal") },
+};
+
+function drawDishes(results) {
+  if (!scan.dishes.length) return results.replaceChildren(h("p", { className: "dim" }, "I couldn't find dishes in that photo."));
+  const found = scan.dishes.filter((d) => d.items.length).sort(GOALS[goal].sort);
+  const range = (dish, key) => `${Math.round(dish.low[key])}–${Math.round(dish.high[key])}`;
+  results.replaceChildren(
+    h("div", { className: "chips" }, Object.entries(GOALS).map(([key, { label }]) =>
+      h("button", { className: key === goal ? "pill on" : "pill", onclick: () => { goal = key; drawDishes(results); } }, label))),
+    ...found.map((dish, place) =>
+      h("article", { className: place === 0 ? "card meal best" : "card meal" },
+        h("div", { className: "row" }, h("strong", {}, `${place === 0 ? "🏆 " : ""}${dish.name}`), h("span", { className: `tag ${dish.confidence}` }, `${dish.confidence} confidence`)),
+        h("p", {}, h("span", { className: "kcal" }, `${range(dish, "kcal")} kcal`), "  ·  ", `${range(dish, "protein_g")} g protein`),
+        h("p", { className: "dim" }, `❓ ${dish.uncertainty}`),
+        dish.tip && h("p", { className: "dim" }, `💡 ${dish.tip}`),
+        h("details", {}, h("summary", {}, "What's in it"),
+          h("ul", {}, dish.items.map((i) => h("li", {}, i.name, h("div", { className: "dim" }, `about ${Math.round(i.grams)} g · USDA #${i.food_id}`)))),
+          dish.missing.length > 0 && h("p", { className: "dim" }, `Not counted (no USDA match): ${dish.missing.join(", ")}`)),
+        h("button", { className: "pill", onclick: (e) => logDish(dish, e.target) }, "I ate this"))),
+  );
+}
+
+async function logDish(dish, button) {
+  button.disabled = true;
+  const items = dish.items.map((i) => ({
+    food_id: i.food_id, amount: i.grams, unit: "g", match_score: i.match_score,
+    grams_low: i.grams_low, grams_high: i.grams_high,
+  })).filter((i) => i.amount > 0);
+  try {
+    await api("/api/meals", { method: "POST", body: { items, source: "menu" } });
+  } catch {
+    button.disabled = false;
+    return;
+  }
+  toast("Logged ✅");
 }
 
 function mealCard(meal) {
@@ -158,7 +265,7 @@ function mealCard(meal) {
     h("ul", {}, meal.items.map((i) =>
       h("li", {},
         h("div", { className: "row" }, h("span", {}, i.name), h("span", { className: "kcal" }, `${Math.round(i.kcal)} kcal`)),
-        h("div", { className: "dim" }, `${i.amount} × ${friendly(i.unit)} · ${Math.round(i.grams)} g · USDA #${i.food_id} `,
+        h("div", { className: "dim" }, `${i.unit === "g" ? "" : `${i.amount} × ${friendly(i.unit)} · `}${Math.round(i.grams)} g · USDA #${i.food_id} `,
           i.confidence !== "high" && h("span", { className: "tag" }, `${Math.round(i.grams_low)}–${Math.round(i.grams_high)} g`))))),
   );
 }
@@ -267,12 +374,14 @@ function showMe() {
   const signOut = async () => {
     await api("/api/auth/logout", { method: "POST" });
     plate = [];
+    scan = null;
     showLogin();
   };
   const erase = async () => {
     if (!confirm("Delete your account and every meal? This can't be undone.")) return;
     await api("/api/me", { method: "DELETE" });
     plate = [];
+    scan = null;
     showLogin();
   };
   app.replaceChildren(

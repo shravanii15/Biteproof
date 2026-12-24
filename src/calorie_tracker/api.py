@@ -1,5 +1,6 @@
 import os
 import threading
+import time
 from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
@@ -11,7 +12,7 @@ from fastapi import Cookie, Depends, FastAPI, HTTPException, Query, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import AwareDatetime, BaseModel, Field
 
-from calorie_tracker import auth, db
+from calorie_tracker import auth, db, gemini, menu
 from calorie_tracker.portions import convert_portion
 from calorie_tracker.search import FoodIndex
 
@@ -78,11 +79,20 @@ class ItemIn(BaseModel):
     amount: float = Field(gt=0, le=10000)
     unit: str = Field(min_length=1, max_length=200)
     match_score: float | None = Field(default=None, ge=0, le=1)
+    # for estimated weights (menu dishes) logged in grams
+    grams_low: float | None = Field(default=None, ge=0, le=10000)
+    grams_high: float | None = Field(default=None, ge=0, le=10000)
 
 
 class MealIn(BaseModel):
     items: list[ItemIn] = Field(min_length=1, max_length=50)
     eaten_at: AwareDatetime | None = None
+    source: Literal["search", "menu"] = "search"
+
+
+class MenuPhoto(BaseModel):
+    mime_type: Literal["image/jpeg", "image/png", "image/webp"]
+    data: str = Field(min_length=100, max_length=6_000_000)  # base64
 
 
 class Item(Nutrients):
@@ -202,6 +212,32 @@ def _convert(item: ItemIn):
     return result.grams, result.low, result.high
 
 
+def _grams(item: ItemIn):
+    grams, low, high = _convert(item)
+    if item.unit == "g":
+        low, high = min(item.grams_low or grams, grams), max(item.grams_high or grams, grams)
+    return grams, low, high
+
+
+# the free AI allowance is shared by everyone; this resets when the server restarts
+SCANS_PER_DAY = 5
+_scans: dict[tuple, int] = {}
+
+
+@app.post("/api/menu")
+def scan_menu(photo: MenuPhoto, user: dict = Depends(auth.current_user)) -> dict:
+    key = (user["user_id"], time.strftime("%Y-%m-%d", time.gmtime()))
+    if _scans.get(key, 0) >= SCANS_PER_DAY:
+        raise HTTPException(429, f"You've used your {SCANS_PER_DAY} menu scans for today")
+    _scans[key] = _scans.get(key, 0) + 1
+    try:
+        dishes = menu.analyze(warehouse().index, (photo.mime_type, photo.data))
+    except gemini.AIUnavailable as error:
+        _scans[key] -= 1
+        raise HTTPException(503, str(error)) from None
+    return {"dishes": dishes, "scans_left": SCANS_PER_DAY - _scans[key]}
+
+
 def _confidence(grams: float, low: float, high: float) -> str:
     """How much the USDA portion sizes disagree."""
     spread = (high - low) / grams
@@ -210,12 +246,12 @@ def _confidence(grams: float, low: float, high: float) -> str:
 
 @app.post("/api/meals", status_code=201)
 def log_meal(body: MealIn, user: dict = Depends(auth.current_user)) -> dict[str, UUID]:
-    converted = [(item, _convert(item)) for item in body.items]
+    converted = [(item, _grams(item)) for item in body.items]
     with db.connect(user["user_id"]) as con:
         meal_id = con.execute(
             """insert into meals (user_id, eaten_at, source)
-               values (%s, coalesce(%s, now()), 'search') returning meal_id""",
-            [user["user_id"], body.eaten_at],
+               values (%s, coalesce(%s, now()), %s) returning meal_id""",
+            [user["user_id"], body.eaten_at, body.source],
         ).fetchone()["meal_id"]
         for item, (grams, low, high) in converted:
             con.execute(

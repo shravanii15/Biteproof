@@ -61,7 +61,8 @@ In [Google Cloud Console](https://console.cloud.google.com/):
 
 1. **New > Blueprint**, connect your GitHub repository. Render reads
    `render.yaml`.
-2. Fill in `DATABASE_URL` (the value in `.env.neon`). The Google client ID is
+2. Fill in `DATABASE_URL` (the value in `.env.neon`) and `GEMINI_API_KEY` (a free
+   key from [Google AI Studio](https://aistudio.google.com)). The Google client ID is
    already in `render.yaml`; change it there if you use your own.
 3. Deploy. The first build downloads the USDA data and takes several minutes.
 4. Copy your site's address, such as `https://biteproof.onrender.com`.

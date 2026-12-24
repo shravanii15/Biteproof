@@ -66,6 +66,21 @@ dialog > p { margin: 12px 0; text-align: center; }
 .login { min-height: 80dvh; display: flex; flex-direction: column; justify-content: center; gap: 22px; }
 .login h1 { font-size: 3.4rem; }
 .link { color: var(--sky); }
+.big { font-size: 2.2rem; }
+.banner { width: 100%; display: flex; gap: 14px; align-items: center; text-align: left; margin-top: 18px; padding: 18px; border-radius: 24px; color: #111; background: linear-gradient(110deg, var(--pink), var(--violet) 55%, var(--sky)); }
+.banner div { font-size: .85rem; }
+.week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; align-items: end; text-align: center; }
+.week div { display: grid; justify-items: center; gap: 6px; }
+.week i { width: 100%; max-width: 26px; border-radius: 10px; background: linear-gradient(var(--lime), var(--sky)); }
+.week small, .week span { font-size: .7rem; color: var(--dim); }
+.scanning { text-align: center; margin-top: 16px; }
+.scanning .big { display: inline-block; animation: pulse 1s ease-in-out infinite alternate; }
+.meal p { margin-top: 8px; }
+.best { border-color: var(--lime); box-shadow: 0 0 30px rgba(200,255,77,.15); }
+.tag.high { color: var(--lime); } .tag.low { color: var(--pink); }
+details { margin: 10px 0; } summary { cursor: pointer; color: var(--sky); }
+#app > .cta { margin-top: 14px; }
+@keyframes pulse { to { transform: scale(1.25); } }
 .brand { font-weight: 800; font-size: 1.3rem; color: var(--lime); }
 
 @keyframes rise { from { opacity: 0; transform: translateY(12px); } }

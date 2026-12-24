@@ -11,3 +11,5 @@ services:
         value: 919557948199-fhn3vqttmdunvqho9uhdj199e87l9hbu.apps.googleusercontent.com  # public
       - key: DATABASE_URL
         sync: false
+      - key: GEMINI_API_KEY
+        sync: false
