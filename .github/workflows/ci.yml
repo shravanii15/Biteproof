@@ -17,7 +17,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -e ".[dev]"
+      - run: pip install -c constraints.txt -e ".[dev]"
       - run: pytest
       - run: python -m calorie_tracker.ingest --from-dir tests/fixtures
       - run: dbt build --project-dir dbt --profiles-dir dbt
+      - run: docker build -t calorie-tracker .

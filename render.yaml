@@ -1,0 +1,13 @@
+# Render Blueprint. Secrets are typed into the dashboard, never stored here.
+services:
+  - type: web
+    name: nom-calorie-tracker
+    runtime: docker
+    plan: free
+    region: singapore   # keep in the same region as the Neon database
+    healthCheckPath: /health
+    envVars:
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: DATABASE_URL
+        sync: false
