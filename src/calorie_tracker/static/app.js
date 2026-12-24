@@ -193,7 +193,7 @@ function tour() {
     ["nav .plus", "Log food", "Snap your plate or search by name. Save dishes you cook as recipes."],
     [".craving", "Can I have it?", "Name a craving and see how much of it fits."],
     ["nav [data-tab=menu]", "Menu X-Ray", "Eating out? Photograph the menu to see what's in each dish."],
-    ["nav [data-tab=progress]", "Your progress", "Every day on a calendar. Tap one to see what you ate."],
+    ["nav [data-tab=progress]", "Your progress", "A calendar of your days. Tap one to see what you ate and print it as a Bite Receipt."],
     ["nav [data-tab=me]", "Make it yours", "Change your goal or theme, and wake Bitey for reminders."],
   ].filter(([selector]) => document.querySelector(selector));
   const hole = h("div", { className: "hole" });
@@ -214,7 +214,7 @@ function tour() {
     // the card goes on whichever side of the spotlight has room
     const below = box.top + box.height / 2 < innerHeight / 2;
     card.style.top = below ? "auto" : "calc(env(safe-area-inset-top) + 16px)";
-    card.style.bottom = below ? "calc(env(safe-area-inset-bottom) + 100px)" : "auto";
+    card.style.bottom = below ? "calc(env(safe-area-inset-bottom) + 14px)" : "auto";
     const next = h("button", { className: "cta", onclick: () => (n + 1 < steps.length ? go(n + 1) : end()) }, n + 1 < steps.length ? "Next →" : "Let's go 🎉");
     card.replaceChildren(
       h("div", { className: "row" }, h("span", { className: "dim" }, `${n + 1} of ${steps.length}`), h("button", { className: "dim", onclick: end }, "Skip tour")),
