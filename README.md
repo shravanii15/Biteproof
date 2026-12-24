@@ -5,9 +5,9 @@ nutrition value comes from USDA FoodData Central.
 
 **Live:** https://biteproof.onrender.com (sign in with Google; on a phone, add it to your home screen)
 
-| Today | Menu X-Ray | Proof | Progress |
-|---|---|---|---|
-| ![Daily calories left](docs/screenshots/today.png) | ![Dishes estimated from a menu photo](docs/screenshots/menu-xray.png) | ![USDA source and arithmetic for one ingredient](docs/screenshots/proof.png) | ![Monthly calendar](docs/screenshots/progress.png) |
+| Today | Menu X-Ray | Proof | Taste Passport | Progress |
+|---|---|---|---|---|
+| ![Daily calories left](docs/screenshots/today.png) | ![Dishes estimated from a menu photo](docs/screenshots/menu-xray.png) | ![USDA source and arithmetic for one ingredient](docs/screenshots/proof.png) | ![Dishes to try in a new cuisine](docs/screenshots/passport.png) | ![Monthly calendar](docs/screenshots/progress.png) |
 
 ## The problem
 
@@ -27,7 +27,8 @@ the USDA entry, the value per 100 g and the sum.
   172-dish list was written with AI help and is not yet checked. Whether people like the picks has not been tested.
 - **Can I Have It?** Name a craving and see how much of it fits today.
 - **A daily target** from a short quiz (Mifflin-St Jeor equation, six goals, adults only).
-- **Recipes**, a **progress calendar** and a shareable **Bite Receipt** of your day.
+- **Recipes**, a **progress calendar** with a weekly summary and one suggestion, and a shareable
+  **Bite Receipt** of your day.
 - **Meal reminders** as web push notifications.
 
 | Sign-in | Bite Receipt | Peach theme | Chaos theme |

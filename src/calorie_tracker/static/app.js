@@ -472,7 +472,7 @@ async function showToday() {
   const { start, end } = dayRange();
   const weekStart = new Date(start);
   weekStart.setDate(weekStart.getDate() - 6);
-  const [week, { targets }] = await Promise.all([
+  const [week, { targets, profile }] = await Promise.all([
     api(`/api/meals?start=${weekStart.toISOString()}&end=${end.toISOString()}`),
     api("/api/profile").catch(() => ({ targets: null }))]);
   if (tab !== "today") return;
@@ -529,7 +529,8 @@ async function showToday() {
       h("div", {},
         h("button", { className: "pill", ariaLabel: "Previous day", onclick: () => move(-1) }, "‹"), " ",
         h("button", { className: "pill", ariaLabel: "Next day", disabled: dayOffset === 0, onclick: () => move(1) }, "›"), " ",
-        h("button", { className: "pill mebtn", ariaLabel: "Me: your goal, reminders and settings", onclick: () => show("me") }, "✨ Me"))),
+        h("button", { className: "mebtn", ariaLabel: "Me: your goal, reminders and settings", onclick: () => show("me") },
+          { female: "👩", male: "👨" }[profile?.sex] || "🧑"))),
     hero,
     targets ? "" : h("button", { className: "card setup", onclick: () => quiz() }, "🎯 Take the 30-second quiz to get your daily number →"),
     snapButton(),
@@ -573,11 +574,74 @@ async function showProgress(selected) {
       h("h2", {}, date.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })),
       h("p", { className: "dim note" }, meals.length
         ? `${total} kcal${targets ? ` of your ${targets.kcal} goal` : ""}` : "Nothing logged on this day."),
-      meals.length ? h("button", { className: "pill receiptbtn", onclick: () => showReceipt(meals, date, targets) }, "🧾 Print my Bite Receipt") : "",
       ...meals.map((meal) => mealCard(meal, () => showProgress(date))));
   };
-  app.replaceChildren(h("h1", {}, "Your ", h("span", { className: "grad" }, "progress")), calendar(selected, targets, open), day);
+  const pick = (date) => open(date).then(() => day.scrollIntoView({ behavior: "smooth", block: "nearest" }));
+  const insights = h("div");
+  app.replaceChildren(h("h1", {}, "Your ", h("span", { className: "grad" }, "progress")), calendar(selected, targets, pick), insights, day);
+  weekReport(insights, targets);
   await open(selected);
+}
+
+// The last 7 full days (today is still being eaten) and the one thing worth changing.
+async function weekReport(box, targets) {
+  const end = new Date();
+  end.setHours(0, 0, 0, 0);
+  const back = (days) => { const date = new Date(end); date.setDate(date.getDate() - days); return date; };
+  const meals = await api(`/api/meals?start=${back(14).toISOString()}&end=${end.toISOString()}`).catch(() => null);
+  if (!meals) return;
+  const kcalOf = (meal) => meal.items.reduce((s, i) => s + i.kcal, 0);
+  const week = (first) => [...Array(7)].map((_, n) => {
+    const date = back(first - n);
+    const eaten = meals.filter((m) => new Date(m.eaten_at).toDateString() === date.toDateString());
+    const items = eaten.flatMap((m) => m.items);
+    return { date, meals: eaten, kcal: items.reduce((s, i) => s + i.kcal, 0), protein: items.reduce((s, i) => s + i.protein_g, 0) };
+  });
+  const days = week(7);
+  const logged = days.filter((d) => d.meals.length);
+  if (!logged.length) {
+    return box.replaceChildren(h("section", { className: "card report" }, h("h2", {}, "How it's going"),
+      h("p", { className: "dim" }, "Log a few days and your week shows up here.")));
+  }
+  const mean = (list, key) => list.reduce((s, d) => s + d[key], 0) / list.length;
+  const kcal = Math.round(mean(logged, "kcal"));
+  const protein = Math.round(mean(logged, "protein"));
+  const before = week(14).filter((d) => d.meals.length);
+  const change = before.length ? kcal - Math.round(mean(before, "kcal")) : null;
+  const gap = targets ? kcal - targets.kcal : 0;
+  const [verdict, mood] = logged.length < 4 ? ["Too early to tell", ""]
+    : !targets ? ["Your week so far", ""]
+    : gap > targets.kcal * 0.07 ? ["Running above your goal", "above"]
+    : gap < -targets.kcal * 0.15 ? ["Well under your goal", "above"]
+    : ["On track", "within"];
+  const biggest = logged.flatMap((d) => d.meals).reduce((a, b) => (kcalOf(b) > kcalOf(a) ? b : a));
+  const biggestName = biggest.name || biggest.items[0].name;
+  const tip = logged.length < 4 ? "Log at least 4 days a week, every meal, so these numbers mean something."
+    : !targets ? "Take the quiz under Me to compare your week with a daily goal."
+    : mood === "above" && gap > 0 ? `Your biggest meal was ${biggestName} (${Math.round(kcalOf(biggest))} kcal). A smaller portion of it is the easiest place to start.`
+    : mood === "above" ? "Check that every meal got logged. If it did, add a proper meal or snack: eating far below your number isn't the aim."
+    : protein < targets.protein_g * 0.8 ? "Calories look good. Protein is low, so try eggs, yogurt, chicken, paneer or beans."
+    : "Calories and protein look good. Keep doing what you're doing.";
+  const top = Math.max(targets?.kcal || 0, ...days.map((d) => d.kcal));
+  const bars = h("div", { className: "bars", role: "img",
+    ariaLabel: days.map((d) => `${d.date.toDateString()}: ${d.meals.length ? `${Math.round(d.kcal)} kcal` : "not logged"}`).join(", ") },
+  days.map((d) => {
+    const bar = h("i", { className: !d.meals.length ? "" : targets && d.kcal > targets.kcal * 1.05 ? "above" : "within" });
+    bar.style.height = `${Math.max(4, (d.kcal / top) * 60)}px`;
+    return h("span", {}, bar, h("small", {}, d.date.toLocaleDateString(undefined, { weekday: "narrow" })));
+  }));
+  const stat = (value, label) => h("div", {}, h("b", {}, value), h("small", {}, label));
+  box.replaceChildren(h("section", { className: "card report" },
+    h("h2", {}, "How it's going"),
+    h("p", { className: "dim" }, "Your last 7 days, not counting today"),
+    h("p", {}, h("strong", { className: `verdict ${mood}` }, verdict)),
+    bars,
+    h("div", { className: "stats" },
+      stat(String(kcal), targets ? `kcal · goal ${targets.kcal}` : "kcal a day"),
+      stat(`${protein}g`, targets ? `protein · goal ${targets.protein_g}g` : "protein a day"),
+      stat(`${logged.length}/7`, "days logged")),
+    change === null || Math.abs(change) < 50 ? "" : h("p", { className: "dim" }, `${change > 0 ? "▲" : "▼"} ${Math.abs(change)} kcal a day ${change > 0 ? "more" : "less"} than the week before`),
+    h("p", {}, `👉 ${tip}`)));
 }
 
 // A month of days, each with what was eaten.
@@ -1528,4 +1592,23 @@ if ("serviceWorker" in navigator) {
   navigator.serviceWorker.addEventListener("message", (event) => event.data === "add" && !nav.hidden && show("add"));
 }
 
+// A short hello, the very first time the app is opened on this device. A tap skips it.
+function welcome() {
+  if (localStorage.getItem("welcomed")) return;
+  localStorage.setItem("welcomed", "1");
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const intro = h("div", { className: "intro", ariaHidden: "true" },
+    h("img", { src: "/logo.svg", alt: "", width: 112, height: 112 }),
+    h("p", { className: "brand" }, "bite", h("em", { className: "grad" }, "proof")),
+    h("p", { className: "words" }, ["eat it.", "snap it.", "prove it."].map((word) => h("span", {}, word))));
+  const leave = () => {
+    intro.classList.add("gone");
+    setTimeout(() => intro.remove(), 500);
+  };
+  intro.onclick = leave;
+  document.body.append(intro);
+  setTimeout(leave, 2600);
+}
+
+welcome();
 fetch("/api/me").then(async (r) => (r.ok ? start((await r.json()).name) : showLogin())).catch(() => toast("You're offline 📡"));
