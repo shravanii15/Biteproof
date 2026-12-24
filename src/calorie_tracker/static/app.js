@@ -193,7 +193,7 @@ function tour() {
     ["nav .plus", "Log food", "Snap your plate or search by name. Save dishes you cook as recipes."],
     [".craving", "Can I have it?", "Name a craving and see how much of it fits."],
     ["nav [data-tab=menu]", "Menu X-Ray", "Eating out? Photograph the menu to see what's in each dish."],
-    [".cal", "Your progress", "Every day on a calendar. Tap one to see its meals."],
+    ["nav [data-tab=progress]", "Your progress", "Every day on a calendar. Tap one to see what you ate."],
     ["nav [data-tab=me]", "Make it yours", "Change your goal or theme, and wake Bitey for reminders."],
   ].filter(([selector]) => document.querySelector(selector));
   const hole = h("div", { className: "hole" });
@@ -387,7 +387,7 @@ function markTab() {
 function show(next) {
   tab = next;
   markTab();
-  ({ today: showToday, add: showAdd, menu: showMenu, me: showMe })[tab]();
+  ({ today: showToday, add: showAdd, menu: showMenu, progress: showProgress, me: showMe })[tab]();
 }
 
 function dayRange() {
@@ -475,18 +475,43 @@ async function showToday() {
       h("span", { className: "big" }, "📸"),
       h("span", {}, h("strong", {}, "Eating out?"), h("div", {}, "Scan the menu, see what's in every dish"))),
     installButton() || "",
-    h("h2", {}, "Your progress"),
-    calendar(start, targets),
     h("h2", {}, "Your meals"),
     meals.length ? h("button", { className: "pill receiptbtn", onclick: () => showReceipt(meals, start, targets) }, "🧾 Print my Bite Receipt") : "",
-    ...(meals.length ? meals.map(mealCard)
+    ...(meals.length ? meals.map((meal) => mealCard(meal))
       : [h("div", { className: "card dim" }, "Nothing here yet. Tap ＋ and feed the tracker 🍜")]),
   );
   countUp(number, targets ? Math.abs(left) : eaten);
 }
 
-// A month of days, each with what was eaten. Tap a day to see its meals.
-function calendar(selected, targets) {
+// The month at a glance, with the chosen day's meals underneath.
+async function showProgress(selected) {
+  if (!selected) {
+    selected = new Date();
+    selected.setHours(0, 0, 0, 0);
+  }
+  const { targets } = await api("/api/profile").catch(() => ({ targets: null }));
+  if (tab !== "progress") return;
+  const day = h("div");
+  const open = async (date) => {
+    selected = date;
+    const end = new Date(date);
+    end.setDate(end.getDate() + 1);
+    const meals = await api(`/api/meals?start=${date.toISOString()}&end=${end.toISOString()}`);
+    if (date !== selected) return; // another day was tapped meanwhile
+    const total = Math.round(meals.flatMap((m) => m.items).reduce((s, i) => s + i.kcal, 0));
+    day.replaceChildren(
+      h("h2", {}, date.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })),
+      h("p", { className: "dim note" }, meals.length
+        ? `${total} kcal${targets ? ` of your ${targets.kcal} goal` : ""}` : "Nothing logged on this day."),
+      meals.length ? h("button", { className: "pill receiptbtn", onclick: () => showReceipt(meals, date, targets) }, "🧾 Print my Bite Receipt") : "",
+      ...meals.map((meal) => mealCard(meal, () => showProgress(date))));
+  };
+  app.replaceChildren(h("h1", {}, "Your ", h("span", { className: "grad" }, "progress")), calendar(selected, targets, open), day);
+  await open(selected);
+}
+
+// A month of days, each with what was eaten.
+function calendar(selected, targets, pick) {
   const box = h("div", { className: "card cal" });
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -510,7 +535,12 @@ function calendar(selected, targets) {
       const state = !kcal ? "" : !targets ? "logged" : kcal <= targets.kcal * 1.05 ? "within" : "above";
       const cell = h("button", { className: `day ${state}`, disabled: day > today,
         ariaLabel: `${day.toDateString()}${kcal ? `, ${kcal} kcal` : ", nothing logged"}`,
-        onclick: () => { dayOffset = Math.round((day - today) / 86400000); showToday().then(() => scrollTo({ top: 0, behavior: "smooth" })); } },
+        onclick: () => {
+          selected = day;
+          box.querySelector(".picked")?.classList.remove("picked");
+          cell.classList.add("picked");
+          pick(day);
+        } },
         h("b", {}, String(n)), h("small", {}, kcal ? String(kcal) : ""));
       if (day.getTime() === selected.getTime()) cell.classList.add("picked");
       cells.push(cell);
@@ -792,11 +822,11 @@ function mealTitle(items) {
   return names.slice(0, 2).join(" + ") + (names.length > 2 ? ` + ${names.length - 2} more` : "");
 }
 
-function mealCard(meal) {
+function mealCard(meal, changed = showToday) {
   const remove = async () => {
     if (!confirm("Delete this meal?")) return;
     await api(`/api/meals/${meal.meal_id}`, { method: "DELETE" });
-    showToday();
+    changed();
   };
   const sum = (key) => Math.round(meal.items.reduce((s, i) => s + i[key], 0));
   const title = meal.name || mealTitle(meal.items);

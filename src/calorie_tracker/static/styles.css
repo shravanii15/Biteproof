@@ -50,7 +50,7 @@ button { cursor: pointer; border: 0; background: none; }
 
 nav { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 14px); width: min(440px, calc(100% - 28px)); display: flex; justify-content: space-around; align-items: center; padding: 8px; border-radius: 30px; background: var(--nav); border: 1px solid var(--line); backdrop-filter: blur(18px); }
 nav[hidden] { display: none; }
-nav button { font-size: 1.2rem; padding: 4px 18px; opacity: .55; display: grid; justify-items: center; }
+nav button { font-size: 1.2rem; padding: 4px 8px; min-width: 56px; opacity: .55; display: grid; justify-items: center; }
 nav span { font-size: .65rem; }
 nav button[aria-current] { opacity: 1; }
 nav .plus { opacity: 1; width: 58px; height: 58px; padding: 0; place-items: center; font-size: 1.8rem; color: #111; border-radius: 50%; background: linear-gradient(135deg, var(--pink), var(--violet)); box-shadow: 0 8px 30px rgba(255,106,193,.45); }
