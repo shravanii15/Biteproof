@@ -35,19 +35,19 @@ PUSH_HOSTS = ("fcm.googleapis.com", "push.services.mozilla.com", "push.apple.com
 # about logging, never about how much someone ate
 LINES = {
     "breakfast": [
-        "gm!! what did we eat? i'm nosy 👀",
-        "my tummy is a blank page. feed it breakfast 🥐",
-        "rise and dine ☀️ tell me everything",
+        "Good morning ☀️ What's on your plate today? A quick snap and you're set.",
+        "Start the day your way. Log breakfast while it's fresh in mind.",
+        "Morning! A minute now keeps your whole day on track.",
     ],
     "lunch": [
-        "lunch is ghosting me 👻 spill?",
-        "i can smell something… was it lunch? 👃",
-        "one snap and i'll stop staring 📸👀",
+        "Lunchtime 🍽️ Take a breather, enjoy it, then log it.",
+        "Halfway through the day. What did lunch look like?",
+        "A quick photo of your lunch is all it takes.",
     ],
     "dinner": [
-        "dinner gossip time 🍽️ what was it?",
-        "bitey cannot sleep without knowing dinner 🥺",
-        "plate check!! show me the goods ✨",
+        "Good evening 🌙 Add dinner to round off your day.",
+        "How was dinner? Log it and see where today landed.",
+        "One last check-in: add tonight's meal when you're ready.",
     ],
 }
 Slot = Literal["breakfast", "lunch", "dinner"]
@@ -194,7 +194,7 @@ def test_notification(user: dict = Depends(auth.current_user)) -> dict[str, int]
     sent = 0
     for row in rows:
         try:
-            if _push(row, "Bitey 🐣", "hiii it's me!! i'll nudge you at meal times 💖"):
+            if _push(row, "Bitey", "Hi, it's Bitey 👋 I'll give you a gentle nudge at meal times."):
                 sent += 1
             else:
                 _forget(user["user_id"], row["endpoint"])
@@ -237,7 +237,7 @@ def send_due(now: datetime) -> dict[str, int]:
                 continue
             line = LINES[slot][now.toordinal() % len(LINES[slot])]
             try:
-                if _push(row, "Bitey 🐣", line):
+                if _push(row, "Bitey", line):
                     counts["sent"] += 1
                 else:
                     _forget(row["user_id"], row["endpoint"])
