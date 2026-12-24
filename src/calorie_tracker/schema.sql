@@ -66,3 +66,17 @@ alter table profiles enable row level security;
 drop policy if exists own_profile on profiles;
 create policy own_profile on profiles to calorie_app
     using (user_id = nullif(current_setting('app.user_id', true), '')::uuid);
+
+-- a saved dish: the whole batch, and how many servings it makes
+create table if not exists recipes (
+    recipe_id uuid primary key default gen_random_uuid(),
+    user_id uuid not null references users on delete cascade,
+    name text not null,
+    servings double precision not null check (servings > 0),
+    items jsonb not null
+);
+grant select, insert, delete on recipes to calorie_app;
+alter table recipes enable row level security;
+drop policy if exists own_recipes on recipes;
+create policy own_recipes on recipes to calorie_app
+    using (user_id = nullif(current_setting('app.user_id', true), '')::uuid);

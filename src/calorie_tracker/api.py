@@ -10,6 +10,7 @@ from uuid import UUID
 import duckdb
 from fastapi import Cookie, Depends, FastAPI, HTTPException, Query, Response
 from fastapi.staticfiles import StaticFiles
+from psycopg.types.json import Jsonb
 from pydantic import AwareDatetime, BaseModel, Field
 
 from calorie_tracker import auth, db, gemini, menu
@@ -200,6 +201,89 @@ def save_profile(profile: Profile, user: dict = Depends(auth.current_user)) -> P
 def delete_profile(user: dict = Depends(auth.current_user)) -> None:
     with db.connect(user["user_id"]) as con:
         con.execute("delete from profiles where user_id = %s", [user["user_id"]])
+
+
+class RecipeIn(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    servings: float = Field(gt=0, le=100)
+    items: list[ItemIn] = Field(min_length=1, max_length=50)
+
+
+class Recipe(BaseModel):
+    recipe_id: UUID
+    name: str
+    servings: float
+    per_serving: Nutrients
+
+
+def _totals(items: list[dict], servings: float) -> Nutrients:
+    """Per-serving totals from stored grams; numbers are looked up, never stored."""
+    foods = warehouse().index.foods
+    totals = {}
+    for key in MACROS:
+        values = [(getattr(foods[i["food_id"]], key), i["grams"]) for i in items if i["food_id"] in foods]
+        missing = any(v is None for v, _ in values)
+        totals[key] = None if missing else sum(v * g for v, g in values) / 100 / servings
+    return Nutrients(**totals)
+
+
+@app.get("/api/recipes")
+def list_recipes(user: dict = Depends(auth.current_user)) -> list[Recipe]:
+    with db.connect(user["user_id"]) as con:
+        rows = con.execute(
+            "select * from recipes where user_id = %s order by name", [user["user_id"]]
+        ).fetchall()
+    return [
+        Recipe(recipe_id=r["recipe_id"], name=r["name"], servings=r["servings"],
+               per_serving=_totals(r["items"], r["servings"]))
+        for r in rows
+    ]
+
+
+@app.post("/api/recipes", status_code=201)
+def save_recipe(body: RecipeIn, user: dict = Depends(auth.current_user)) -> dict[str, UUID]:
+    items = []
+    for item in body.items:
+        grams, low, high = _grams(item)
+        items.append({"food_id": item.food_id, "grams": grams, "grams_low": low, "grams_high": high})
+    with db.connect(user["user_id"]) as con:
+        row = con.execute(
+            """insert into recipes (user_id, name, servings, items)
+               values (%s, %s, %s, %s) returning recipe_id""",
+            [user["user_id"], body.name.strip(), body.servings, Jsonb(items)],
+        ).fetchone()
+    return {"recipe_id": row["recipe_id"]}
+
+
+@app.post("/api/recipes/{recipe_id}/log", status_code=201)
+def log_recipe(
+    recipe_id: UUID, servings: float = Query(default=1, gt=0, le=20),
+    user: dict = Depends(auth.current_user),
+) -> dict[str, UUID]:
+    with db.connect(user["user_id"]) as con:
+        recipe = con.execute(
+            "select * from recipes where recipe_id = %s and user_id = %s",
+            [recipe_id, user["user_id"]],
+        ).fetchone()
+    if not recipe:
+        raise HTTPException(404, "Recipe not found")
+    share = servings / recipe["servings"]
+    meal = MealIn(source="search", items=[
+        ItemIn(food_id=i["food_id"], unit="g", amount=i["grams"] * share,
+               grams_low=i["grams_low"] * share, grams_high=i["grams_high"] * share)
+        for i in recipe["items"]
+    ])
+    return log_meal(meal, user)
+
+
+@app.delete("/api/recipes/{recipe_id}", status_code=204)
+def delete_recipe(recipe_id: UUID, user: dict = Depends(auth.current_user)) -> None:
+    with db.connect(user["user_id"]) as con:
+        deleted = con.execute(
+            "delete from recipes where recipe_id = %s and user_id = %s", [recipe_id, user["user_id"]]
+        ).rowcount
+    if not deleted:
+        raise HTTPException(404, "Recipe not found")
 
 
 @app.get("/api/foods")

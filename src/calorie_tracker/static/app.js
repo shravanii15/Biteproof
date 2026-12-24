@@ -554,6 +554,7 @@ function mealCard(meal) {
 function showAdd(initial = "") {
   const results = h("div");
   const tray = h("div");
+  const recipeBox = h("div");
   const input = h("input", { className: "search", type: "search", placeholder: "what did you eat? 🍳", ariaLabel: "Search foods", maxLength: 100 });
   let timer;
   input.oninput = () => {
@@ -570,8 +571,9 @@ function showAdd(initial = "") {
       if (query && !foods.length) results.replaceChildren(h("p", { className: "dim" }, "No match. Try a simpler word."));
     }, 250);
   };
-  app.replaceChildren(h("h1", {}, "Add ", h("span", { className: "grad" }, "food")), snapButton(), tray, input, quickAdd(), results);
+  app.replaceChildren(h("h1", {}, "Add ", h("span", { className: "grad" }, "food")), snapButton(), tray, input, quickAdd(), results, recipeBox);
   drawTray(tray);
+  drawRecipes(recipeBox);
   if (initial) {
     input.value = initial;
     input.oninput();
@@ -602,8 +604,53 @@ function drawTray(tray) {
       h("ul", {}, plate.map((item, index) =>
         h("li", { className: "row" }, h("span", {}, `${item.amount} × ${friendly(item.label)} · ${item.name}`),
           h("button", { ariaLabel: `Remove ${item.name}`, onclick: () => { plate.splice(index, 1); drawTray(tray); } }, "✕")))),
-      h("button", { className: "cta", onclick: log }, `Log it · ${Math.round(plate.reduce((s, i) => s + i.kcal, 0))} kcal`)),
+      h("button", { className: "cta", onclick: log }, `Log it · ${Math.round(plate.reduce((s, i) => s + i.kcal, 0))} kcal`),
+      h("p", {}, h("button", { className: "pill", onclick: saveAsRecipe }, "💾 Save as a recipe"))),
   );
+}
+
+// Build the whole batch on the plate, then say how many servings it makes.
+function saveAsRecipe() {
+  const name = h("input", { required: true, maxLength: 80, placeholder: "Mum's chicken curry" });
+  const servings = h("input", { type: "number", inputMode: "decimal", min: "0.5", max: "100", step: "any", value: 4, required: true });
+  const form = h("form", { className: "form" },
+    h("label", {}, "Name", name), h("label", {}, "The whole batch makes how many servings?", servings),
+    h("button", { className: "cta", type: "submit" }, "Save recipe"));
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    const items = plate.map(({ food_id, amount, unit }) => ({ food_id, amount, unit }));
+    await api("/api/recipes", { method: "POST", body: { name: name.value, servings: Number(servings.value), items } });
+    plate = [];
+    sheet.close();
+    toast("Recipe saved 💾");
+    showAdd();
+  };
+  sheet.replaceChildren(
+    h("div", { className: "row" }, h("h2", {}, "Save recipe"), h("button", { ariaLabel: "Close", onclick: () => sheet.close() }, "✕")), form);
+  sheet.showModal();
+}
+
+async function drawRecipes(box) {
+  const recipes = await api("/api/recipes").catch(() => []);
+  if (!recipes.length) {
+    return box.replaceChildren(h("p", { className: "dim note" }, "Cook often? Add all the ingredients to your plate, then “Save as a recipe”."));
+  }
+  box.replaceChildren(h("h2", {}, "My recipes"), ...recipes.map((recipe) =>
+    h("div", { className: "card food" },
+      h("span", { className: "face" }, emojiFor(recipe.name)),
+      h("span", { className: "grow" }, recipe.name,
+        h("div", { className: "dim" }, `${Math.round(recipe.per_serving.kcal)} kcal · ${Math.round(recipe.per_serving.protein_g)} g protein per serving`)),
+      h("button", { className: "pill on", onclick: async () => {
+        await api(`/api/recipes/${recipe.recipe_id}/log`, { method: "POST" });
+        dayOffset = 0;
+        toast("Logged 1 serving ✅");
+        show("today");
+      } }, "Log"),
+      h("button", { ariaLabel: `Delete ${recipe.name}`, onclick: async () => {
+        if (!confirm(`Delete the recipe “${recipe.name}”?`)) return;
+        await api(`/api/recipes/${recipe.recipe_id}`, { method: "DELETE" });
+        drawRecipes(box);
+      } }, "✕"))));
 }
 
 async function openPortion(food, added) {

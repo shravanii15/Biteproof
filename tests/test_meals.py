@@ -110,3 +110,19 @@ def test_profile_gives_targets_and_stays_private(client_for):
     assert asha.put("/api/profile", json={**profile, "age": 15}).status_code == 422
     assert asha.delete("/api/profile").status_code == 204
     assert asha.get("/api/profile").json()["targets"] is None
+
+
+def test_recipe_logs_one_serving_and_stays_private(client_for):
+    asha, ben = client_for("asha"), client_for("ben")
+    butter = asha.get("/api/foods", params={"q": "butter salted"}).json()[0]["food_id"]
+    recipe = {"name": "Big batch", "servings": 4,
+              "items": [{"food_id": butter, "amount": 200, "unit": "g"}]}
+    recipe_id = asha.post("/api/recipes", json=recipe).json()["recipe_id"]
+    [saved] = asha.get("/api/recipes").json()
+    assert saved["per_serving"]["kcal"] == pytest.approx(717 * 0.5, rel=0.05)
+    assert ben.get("/api/recipes").json() == []
+    assert ben.post(f"/api/recipes/{recipe_id}/log").status_code == 404
+    assert asha.post(f"/api/recipes/{recipe_id}/log").status_code == 201
+    [meal] = asha.get("/api/meals", params={**RANGE, "end": "2028-01-01T00:00:00Z"}).json()
+    assert meal["items"][0]["grams"] == pytest.approx(50)
+    assert asha.delete(f"/api/recipes/{recipe_id}").status_code == 204
