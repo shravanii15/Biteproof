@@ -162,3 +162,12 @@ def test_reminders_send_once_and_stay_private(client_for, monkeypatch):
     if earlier != clock and earlier < clock:
         assert asha.put("/api/reminders", json={**body, "slots": {"lunch": earlier}}).status_code == 204
         assert run()["sent"] == 1
+
+
+def test_goal_preview_stores_nothing(client_for):
+    asha = client_for("asha")
+    body = {"sex": "female", "age": 30, "height_cm": 165, "weight_kg": 65,
+            "activity": "light", "goal": "maintain"}
+    options = asha.post("/api/profile/preview", json=body).json()
+    assert options["lose"]["kcal"] < options["maintain"]["kcal"] < options["gain"]["kcal"]
+    assert asha.get("/api/profile").json()["profile"] is None

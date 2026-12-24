@@ -17,7 +17,7 @@ from pydantic import AwareDatetime, BaseModel, Field
 from calorie_tracker import auth, db, gemini, menu, reminders
 from calorie_tracker.portions import convert_portion
 from calorie_tracker.search import FoodIndex
-from calorie_tracker.targets import Profile, Targets, daily_targets
+from calorie_tracker.targets import PROTEIN_PER_KG, Profile, Targets, daily_targets
 
 MACROS = ("kcal", "protein_g", "carbs_g", "fat_g", "fiber_g")
 STATIC = Path(__file__).with_name("static")
@@ -206,6 +206,14 @@ def save_profile(profile: Profile, user: dict = Depends(auth.current_user)) -> P
             {"user_id": user["user_id"], **profile.model_dump()},
         )
     return _with_targets(profile)
+
+
+@app.post("/api/profile/preview")
+def preview_targets(profile: Profile, user: dict = Depends(auth.current_user)) -> dict[str, Targets]:
+    """What each goal would mean for this body. Nothing is stored."""
+    return {
+        goal: daily_targets(profile.model_copy(update={"goal": goal})) for goal in PROTEIN_PER_KG
+    }
 
 
 @app.delete("/api/profile", status_code=204)

@@ -186,6 +186,7 @@ async function start(name) {
   userName = name;
   const saved = await api("/api/profile").catch(() => null);
   if (saved && !saved.profile && !localStorage.getItem("quizSkipped")) return quiz();
+  await refreshAge(saved?.profile);
   home();
 }
 
@@ -240,20 +241,36 @@ function tour() {
 }
 
 const GOAL_NAMES = {
-  lose_gentle: ["🌱", "Lose fat, gently", "Small calorie gap, easiest to keep up"],
-  lose: ["📉", "Lose fat, steadily", "Bigger gap, high protein"],
-  recomp: ["✨", "Tone up", "Slight gap, most protein. Best with strength training"],
-  maintain: ["⚖️", "Maintain", "Eat what you use"],
-  perform: ["⚡", "Fuel my training", "Maintenance calories, athlete-level protein"],
-  gain: ["💪", "Build muscle", "A little extra and plenty of protein"],
+  lose_gentle: ["🌱", "Lose weight slowly", "Eat a little less than you burn"],
+  lose: ["📉", "Lose weight faster", "Eat noticeably less than you burn"],
+  recomp: ["✨", "Get toned", "Lose a little fat and build muscle with strength training"],
+  maintain: ["⚖️", "Stay the same weight", "Eat about what you burn"],
+  perform: ["⚡", "Energy for sport", "Stay the same weight, with more protein for training"],
+  gain: ["💪", "Gain muscle", "Eat a little more than you burn"],
 };
+
+// The birthday stays on this phone; only the age in years is sent.
+const birthdayKey = () => `birthday:${userName}`;
+function ageFrom(birthday) {
+  const born = new Date(`${birthday}T00:00:00`);
+  const now = new Date();
+  const hadBirthday = now.getMonth() > born.getMonth() || (now.getMonth() === born.getMonth() && now.getDate() >= born.getDate());
+  return now.getFullYear() - born.getFullYear() - (hadBirthday ? 0 : 1);
+}
+
+// after a birthday, the daily number follows without retaking the quiz
+async function refreshAge(profile) {
+  const birthday = localStorage.getItem(birthdayKey());
+  if (!profile || !birthday || ageFrom(birthday) === profile.age) return;
+  await api("/api/profile", { method: "PUT", body: { ...profile, age: ageFrom(birthday) } }).catch(() => {});
+}
 
 // expected weekly change, in the user's units
 function pace(targets) {
   const imperial = (localStorage.getItem("units") || (navigator.language === "en-US" ? "imperial" : "metric")) === "imperial";
-  if (Math.abs(targets.weekly_kg) < 0.05) return "Holds your weight about steady";
+  if (Math.abs(targets.weekly_kg) < 0.05) return "weight stays about the same";
   const amount = Math.abs(targets.weekly_kg) * (imperial ? 2.20462 : 1);
-  return `Roughly ${amount.toFixed(1)} ${imperial ? "lb" : "kg"} ${targets.weekly_kg < 0 ? "down" : "up"} a week`;
+  return `about ${amount.toFixed(1)} ${imperial ? "lb" : "kg"} ${targets.weekly_kg < 0 ? "lost" : "gained"} a week`;
 }
 
 // One question per screen; the answers make the daily number the app is built around.
@@ -308,12 +325,21 @@ function quiz(profile = null) {
   const notForYou = (message) => screen("All good 💛", message,
     h("button", { className: "cta", onclick: skip }, "Continue without a target"));
 
-  const askAge = () => askNumbers(`Hey ${userName}, how old are you?`, "Age changes how much energy your body uses.",
-    [bigNumber(answers.age, 1, 100, "years")], (age) => {
+  const askBirthday = () => {
+    const input = h("input", { type: "date", required: true, min: "1920-01-01", max: new Date().toISOString().slice(0, 10), value: localStorage.getItem(birthdayKey()) || "", ariaLabel: "Date of birth" });
+    const form = h("form", {}, h("label", { className: "bignum birthday" }, input, h("span", {}, "date of birth")),
+      h("button", { className: "cta", type: "submit" }, "Next →"));
+    form.onsubmit = (event) => {
+      event.preventDefault();
+      const age = ageFrom(input.value);
       if (age < 18) return notForYou("Calorie targets here are for adults. Growing bodies need a doctor's advice, but you can still log food.");
-      answers.age = Math.round(age);
+      if (age > 100) return toast("Check the year");
+      localStorage.setItem(birthdayKey(), input.value);
+      answers.age = age;
       next();
-    });
+    };
+    screen(`Hey ${userName}, when's your birthday?`, "Your age changes how much energy you use. The date stays on this phone.", form);
+  };
 
   const askHeight = () => {
     const inches = answers.height_cm ? Math.round(answers.height_cm / 2.54) : null;
@@ -334,24 +360,39 @@ function quiz(profile = null) {
       next();
     }, [units(askWeight)]);
 
+  async function askGoal() {
+    const { sex, age, height_cm, weight_kg, activity } = answers;
+    const at = step;
+    let options;
+    try {
+      options = await api("/api/profile/preview", { method: "POST", body: { sex, age, height_cm, weight_kg, activity, goal: "maintain" } });
+    } catch {
+      step = 0;
+      return steps[0]();
+    }
+    if (step !== at) return;
+    pickOne("goal", "What's your goal?", "Each shows your daily calories and what to expect.",
+      Object.entries(GOAL_NAMES).map(([key, [icon, label, detail]]) =>
+        [key, icon, label, [detail, h("em", {}, `${options[key].kcal} kcal a day · ${pace(options[key])}`)]]))();
+  }
+
   const steps = [
-    pickOne("goal", "What are you here for?", "This shapes your calories and protein. Change it any time.",
-      Object.entries(GOAL_NAMES).map(([key, [icon, label, detail]]) => [key, icon, label, detail])),
     pickOne("sex", "Which body formula?", "The energy equation differs by sex.", [
       ["female", "♀️", "Female", "Uses the female equation"],
       ["male", "♂️", "Male", "Uses the male equation"],
       ["pregnant", "🤰", "Pregnant or breastfeeding", "Needs differ a lot"]]),
-    askAge, askHeight, askWeight,
+    askBirthday, askHeight, askWeight,
     pickOne("activity", "How much do you move?", "Count your job and your workouts.", [
       ["sedentary", "🛋️", "Mostly sitting", "Little exercise"],
       ["light", "🚶", "Lightly active", "Exercise 1–3 days a week"],
       ["moderate", "🏃", "Pretty active", "Exercise 3–5 days a week"],
       ["active", "🔥", "Very active", "Exercise 6–7 days a week"],
       ["athlete", "🏗️", "Extremely active", "Physical job plus training, or two-a-days"]]),
+    askGoal,
   ];
   // the pregnancy answer ends the quiz instead of producing a number
-  const sexStep = steps[1];
-  steps[1] = () => {
+  const sexStep = steps[0];
+  steps[0] = () => {
     sexStep();
     app.querySelector(".choice:last-child").onclick = () => notForYou("Please ask your doctor or midwife for your target. You can still log everything you eat.");
   };
@@ -1319,6 +1360,7 @@ function showMe() {
   const erase = async () => {
     if (!confirm("Delete your account and every meal? This can't be undone.")) return;
     await api("/api/me", { method: "DELETE" });
+    localStorage.removeItem(birthdayKey());
     plate = [];
     scan = null;
     showLogin();
