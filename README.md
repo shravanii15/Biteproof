@@ -24,7 +24,7 @@ the USDA entry, the value per 100 g and the sum.
   or ask what fits in the calories you have left.
 - **Taste Passport:** name dishes you love and rate meals; likely favourites are marked on
   scanned menus, and before a trip it suggests what to order in a cuisine, with reasons. Traits come from ingredient rules, not a model, and the
-  132-dish list was written with AI help and is not yet checked. Whether people like the picks has not been tested.
+  172-dish list was written with AI help and is not yet checked. Whether people like the picks has not been tested.
 - **Can I Have It?** Name a craving and see how much of it fits today.
 - **A daily target** from a short quiz (Mifflin-St Jeor equation, six goals, adults only).
 - **Recipes**, a **progress calendar** and a shareable **Bite Receipt** of your day.

@@ -1374,20 +1374,34 @@ function tasteCard() {
       rated.some((r) => r.liked) ? h("button", { className: "cta travelbtn", onclick: () => showTravel(cuisines) }, "✈️ Going somewhere?") : "");
   };
   let timer;
+  const add = async (body) => {
+    await api("/api/taste", { method: "PUT", body });
+    input.value = "";
+    results.replaceChildren();
+    draw();
+  };
+  // a dish we don't list: the user says what's in it
+  const own = (name) => {
+    const what = h("input", { className: "search", required: true, maxLength: 200, placeholder: "potato, bread, chili…", ariaLabel: `What's in ${name}?` });
+    const form = h("form", { className: "own" }, h("p", { className: "dim" }, `Add “${name}” yourself. What's in it?`), what,
+      h("button", { className: "pill on", type: "submit" }, "Add it 💚"));
+    form.onsubmit = (event) => {
+      event.preventDefault();
+      const parts = what.value.split(",").map((p) => p.trim()).filter(Boolean);
+      if (parts.length) add({ name: name.slice(0, 80), food_names: parts.slice(0, 20) });
+    };
+    return form;
+  };
   input.oninput = () => {
     clearTimeout(timer);
     timer = setTimeout(async () => {
       const query = input.value.trim();
       const found = query ? await api(`/api/taste/dishes?q=${encodeURIComponent(query)}`) : [];
       if (query !== input.value.trim()) return;
-      results.replaceChildren(...found.map((dish) => h("button", { className: "pill", onclick: async () => {
-        await api("/api/taste", { method: "PUT", body: { name: dish.name } });
-        input.value = "";
-        results.replaceChildren();
-        draw();
-      } }, `＋ ${dish.name}`)));
-      if (query && !found.length) results.replaceChildren(h("p", { className: "dim" }, "Not in the list yet. Try another, or a cuisine such as Thai."));
-    }, 200);
+      results.replaceChildren(...found.map((dish) => h("button", { className: "card dishchoice", onclick: () => add({ name: dish.name }) },
+        h("strong", {}, `＋ ${dish.name}`), h("div", { className: "dim" }, dish.ingredients.replaceAll(";", ",")))),
+      query.length > 2 && !found.some((dish) => dish.name === query.toLowerCase()) ? own(query) : "");
+    }, 300);
   };
   box.append(summary, input, results);
   draw().catch(() => box.replaceChildren(h("p", { className: "dim" }, "Couldn't load your Taste Passport.")));

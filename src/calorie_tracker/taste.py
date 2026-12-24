@@ -180,10 +180,10 @@ def suggestions(cuisine: str = Query(max_length=40), user: dict = Depends(auth.c
 @router.get("/dishes")
 def find_dishes(q: str = Query(min_length=1, max_length=60), user: dict = Depends(auth.current_user)) -> list[dict]:
     wanted = q.lower()
-    return [
-        {"name": d["name"], "cuisine": d["cuisine"]}
-        for d in dishes().values() if wanted in f"{d['name']} {d['cuisine']}".lower()
-    ][:8]
+    found = [d for d in dishes().values() if wanted in f"{d['name']} {d['cuisine']}".lower()]
+    # the plain name first ("tacos" before "tacos al pastor"), then names starting with it
+    found.sort(key=lambda d: (d["name"] != wanted, not d["name"].startswith(wanted), len(d["name"])))
+    return found[:8]
 
 
 @router.put("", status_code=204)
