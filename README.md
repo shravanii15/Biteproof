@@ -85,23 +85,22 @@ JavaScript PWA with no build step, Docker, Render, GitHub Actions.
 
 ## Accuracy
 
-Plate-photo estimates were compared with weighed meals from
+Plate-photo estimates are compared with weighed meals from
 [Nutrition5k](https://github.com/google-research-datasets/Nutrition5k) (Google Research,
-CC BY 4.0): a seeded random sample of 40 dishes from its test split.
+CC BY 4.0). A change to the portion-size instructions was tried on 30 practice dishes, then
+scored once on 40 dishes it had not seen:
 
-| Measure | Result |
-|---|---|
-| Mean absolute percentage error in calories | 32.7% |
-| Median | 30.6% |
-| Mean error | 117 kcal |
-| Within 20% of the weighed value | 13 of 40 |
-| Bias | 76 kcal under on average |
-| For comparison, always guessing the sample's average dish | 63.0% |
+| Calories, 40 unseen dishes | Before | After |
+|---|---|---|
+| Mean absolute percentage error | 34.4% | 31.9% |
+| Median | 32.5% | 30.3% |
+| Within 20% of the weighed value | 11 of 40 | 14 of 40 |
+| Average bias | 71 kcal under | 59 kcal under |
 
-This is a small sample of cafeteria plates, one overhead photo each, with no user corrections
-and the follow-up question left unanswered. Menu estimates have not been evaluated. To rerun:
-`python eval/run_plates.py <download folder>`; per-dish results are in
-[eval/results/plates.json](eval/results/plates.json).
+The gain is small and could be partly chance: the same instructions scored 32.7% and 34.4%
+on two different samples of 40. Always guessing a sample's average dish scored 63.0% on the
+first sample. These are cafeteria plates, one overhead photo each, with no user corrections.
+Menu estimates have not been evaluated. Scripts and per-dish results are in [eval/](eval/).
 
 ## Limitations
 

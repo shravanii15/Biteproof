@@ -1,0 +1,567 @@
+{
+ "dataset": "Nutrition5k rgb test split, 40 dishes not used for tuning or the first measurement",
+ "before": {
+  "dish_1559239256": {
+   "kcal": 65.8,
+   "grams": 140.0,
+   "extra_kcal": 0,
+   "actual": 60.16,
+   "actual_grams": 128.0
+  },
+  "dish_1565123816": {
+   "kcal": 172.3,
+   "grams": 80.0,
+   "extra_kcal": 44.2,
+   "actual": 250.916733,
+   "actual_grams": 110.0
+  },
+  "dish_1558031133": {
+   "kcal": 65.6,
+   "grams": 80.0,
+   "extra_kcal": 45.0,
+   "actual": 136.51001,
+   "actual_grams": 110.0
+  },
+  "dish_1558630176": {
+   "kcal": 97.6,
+   "grams": 160.0,
+   "extra_kcal": 18.0,
+   "actual": 73.839996,
+   "actual_grams": 142.0
+  },
+  "dish_1565898193": {
+   "kcal": 389.61846,
+   "grams": 365.0,
+   "extra_kcal": 132.6,
+   "actual": 291.914032,
+   "actual_grams": 268.0
+  },
+  "dish_1563897087": {
+   "kcal": 73.3,
+   "grams": 125.0,
+   "extra_kcal": 16.35,
+   "actual": 102.440002,
+   "actual_grams": 231.0
+  },
+  "dish_1562700593": {
+   "kcal": 400.6,
+   "grams": 435.0,
+   "extra_kcal": 135.0,
+   "actual": 385.773926,
+   "actual_grams": 384.0
+  },
+  "dish_1563565508": {
+   "kcal": 130.9,
+   "grams": 180.0,
+   "extra_kcal": 88.4,
+   "actual": 403.862,
+   "actual_grams": 387.0
+  },
+  "dish_1561662926": {
+   "kcal": 395.4,
+   "grams": 230.0,
+   "extra_kcal": 88.4,
+   "actual": 288.335541,
+   "actual_grams": 213.0
+  },
+  "dish_1563551220": {
+   "kcal": 376.00689,
+   "grams": 505.0,
+   "extra_kcal": 71.7,
+   "actual": 561.703552,
+   "actual_grams": 558.0
+  },
+  "dish_1562788506": {
+   "kcal": 52.8,
+   "grams": 55.0,
+   "extra_kcal": 71.7,
+   "actual": 114.587997,
+   "actual_grams": 108.0
+  },
+  "dish_1563565454": {
+   "kcal": 101.10000000000001,
+   "grams": 160.0,
+   "extra_kcal": 44.2,
+   "actual": 350.788818,
+   "actual_grams": 322.0
+  },
+  "dish_1563221157": {
+   "kcal": 306.0,
+   "grams": 265.0,
+   "extra_kcal": 45.0,
+   "actual": 418.152008,
+   "actual_grams": 352.0
+  },
+  "dish_1566838286": {
+   "kcal": 36.06678,
+   "grams": 60.0,
+   "extra_kcal": 40.35,
+   "actual": 72.5,
+   "actual_grams": 145.0
+  },
+  "dish_1566849987": {
+   "kcal": 293.15,
+   "grams": 280.0,
+   "extra_kcal": 129.0,
+   "actual": 562.969971,
+   "actual_grams": 540.0
+  },
+  "dish_1559844490": {
+   "kcal": 134.79,
+   "grams": 225.0,
+   "extra_kcal": 19.25,
+   "actual": 108.360001,
+   "actual_grams": 180.0
+  },
+  "dish_1566851616": {
+   "kcal": 398.3999999999999,
+   "grams": 240.0,
+   "extra_kcal": 162.6,
+   "actual": 300.7789,
+   "actual_grams": 248.0
+  },
+  "dish_1560368464": {
+   "kcal": 281.5,
+   "grams": 250.0,
+   "extra_kcal": 44.2,
+   "actual": 349.449951,
+   "actual_grams": 275.0
+  },
+  "dish_1562774159": {
+   "kcal": 51.398444999999995,
+   "grams": 155.0,
+   "extra_kcal": 15.3,
+   "actual": 90.76355,
+   "actual_grams": 129.0
+  },
+  "dish_1562008979": {
+   "kcal": 179.29999999999998,
+   "grams": 170.0,
+   "extra_kcal": 162.6,
+   "actual": 382.936646,
+   "actual_grams": 290.0
+  },
+  "dish_1562618000": {
+   "kcal": 240.75,
+   "grams": 255.0,
+   "extra_kcal": 265.2,
+   "actual": 685.993896,
+   "actual_grams": 448.0
+  },
+  "dish_1565034681": {
+   "kcal": 550.6,
+   "grams": 335.0,
+   "extra_kcal": 132.6,
+   "actual": 323.553284,
+   "actual_grams": 185.0
+  },
+  "dish_1563909580": {
+   "kcal": 572.7499999999999,
+   "grams": 425.0,
+   "extra_kcal": 135.0,
+   "actual": 544.311523,
+   "actual_grams": 361.0
+  },
+  "dish_1564773976": {
+   "kcal": 328.70000000000005,
+   "grams": 370.0,
+   "extra_kcal": 88.4,
+   "actual": 516.089478,
+   "actual_grams": 463.0
+  },
+  "dish_1563998244": {
+   "kcal": 215.7,
+   "grams": 170.0,
+   "extra_kcal": 90.0,
+   "actual": 259.479187,
+   "actual_grams": 170.0
+  },
+  "dish_1558635546": {
+   "kcal": 97.6,
+   "grams": 160.0,
+   "extra_kcal": 0,
+   "actual": 60.839996,
+   "actual_grams": 117.0
+  },
+  "dish_1565711570": {
+   "kcal": 661.0999999999999,
+   "grams": 340.0,
+   "extra_kcal": 107.55,
+   "actual": 603.827271,
+   "actual_grams": 324.0
+  },
+  "dish_1564773876": {
+   "kcal": 95.7,
+   "grams": 150.0,
+   "extra_kcal": 90.0,
+   "actual": 258.327576,
+   "actual_grams": 219.0
+  },
+  "dish_1558630207": {
+   "kcal": 312.875,
+   "grams": 50.0,
+   "extra_kcal": 27.0,
+   "actual": 670.596008,
+   "actual_grams": 116.0
+  },
+  "dish_1561739238": {
+   "kcal": 264.7175,
+   "grams": 165.0,
+   "extra_kcal": 35.85,
+   "actual": 274.190002,
+   "actual_grams": 257.0
+  },
+  "dish_1558635523": {
+   "kcal": 78.0,
+   "grams": 60.0,
+   "extra_kcal": 45.0,
+   "actual": 55.899998,
+   "actual_grams": 43.0
+  },
+  "dish_1565118729": {
+   "kcal": 348.95,
+   "grams": 240.0,
+   "extra_kcal": 132.6,
+   "actual": 435.493286,
+   "actual_grams": 248.0
+  },
+  "dish_1558720236": {
+   "kcal": 680.52141,
+   "grams": 395.0,
+   "extra_kcal": 71.7,
+   "actual": 887.823059,
+   "actual_grams": 407.0
+  },
+  "dish_1568305225": {
+   "kcal": 183.25,
+   "grams": 110.0,
+   "extra_kcal": 15.3,
+   "actual": 428.667786,
+   "actual_grams": 144.0
+  },
+  "dish_1559844323": {
+   "kcal": 357.725,
+   "grams": 115.0,
+   "extra_kcal": 45.0,
+   "actual": 518.369995,
+   "actual_grams": 161.0
+  },
+  "dish_1562009810": {
+   "kcal": 132.05,
+   "grams": 105.0,
+   "extra_kcal": 45.0,
+   "actual": 119.880005,
+   "actual_grams": 108.0
+  },
+  "dish_1563551194": {
+   "kcal": 477.7,
+   "grams": 385.0,
+   "extra_kcal": 45.0,
+   "actual": 471.643555,
+   "actual_grams": 400.0
+  },
+  "dish_1564687013": {
+   "kcal": 254.6,
+   "grams": 200.0,
+   "extra_kcal": 126.0,
+   "actual": 330.840851,
+   "actual_grams": 224.0
+  },
+  "dish_1565123881": {
+   "kcal": 507.05000000000007,
+   "grams": 375.0,
+   "extra_kcal": 162.6,
+   "actual": 406.821747,
+   "actual_grams": 515.0
+  },
+  "dish_1562703382": {
+   "kcal": 179.75125000000003,
+   "grams": 110.0,
+   "extra_kcal": 44.2,
+   "actual": 203.869995,
+   "actual_grams": 145.0
+  }
+ },
+ "after": {
+  "dish_1559239256": {
+   "kcal": 65.8,
+   "grams": 140.0,
+   "extra_kcal": 0,
+   "actual": 60.16,
+   "actual_grams": 128.0
+  },
+  "dish_1565123816": {
+   "kcal": 182.202315,
+   "grams": 85.0,
+   "extra_kcal": 45.0,
+   "actual": 250.916733,
+   "actual_grams": 110.0
+  },
+  "dish_1558031133": {
+   "kcal": 99.0,
+   "grams": 110.0,
+   "extra_kcal": 0,
+   "actual": 136.51001,
+   "actual_grams": 110.0
+  },
+  "dish_1558630176": {
+   "kcal": 96.99135,
+   "grams": 150.0,
+   "extra_kcal": 19.25,
+   "actual": 73.839996,
+   "actual_grams": 142.0
+  },
+  "dish_1565898193": {
+   "kcal": 276.25,
+   "grams": 345.0,
+   "extra_kcal": 88.4,
+   "actual": 291.914032,
+   "actual_grams": 268.0
+  },
+  "dish_1563897087": {
+   "kcal": 87.1,
+   "grams": 140.0,
+   "extra_kcal": 71.7,
+   "actual": 102.440002,
+   "actual_grams": 231.0
+  },
+  "dish_1562700593": {
+   "kcal": 338.4,
+   "grams": 405.0,
+   "extra_kcal": 88.4,
+   "actual": 385.773926,
+   "actual_grams": 384.0
+  },
+  "dish_1563565508": {
+   "kcal": 133.4072,
+   "grams": 200.0,
+   "extra_kcal": 88.4,
+   "actual": 403.862,
+   "actual_grams": 387.0
+  },
+  "dish_1561662926": {
+   "kcal": 387.15000000000003,
+   "grams": 315.0,
+   "extra_kcal": 132.6,
+   "actual": 288.335541,
+   "actual_grams": 213.0
+  },
+  "dish_1563551220": {
+   "kcal": 356.09970500000003,
+   "grams": 500.0,
+   "extra_kcal": 71.7,
+   "actual": 561.703552,
+   "actual_grams": 558.0
+  },
+  "dish_1562788506": {
+   "kcal": 52.8,
+   "grams": 55.0,
+   "extra_kcal": 35.85,
+   "actual": 114.587997,
+   "actual_grams": 108.0
+  },
+  "dish_1563565454": {
+   "kcal": 160.05,
+   "grams": 190.0,
+   "extra_kcal": 71.7,
+   "actual": 350.788818,
+   "actual_grams": 322.0
+  },
+  "dish_1563221157": {
+   "kcal": 375.80730500000004,
+   "grams": 350.0,
+   "extra_kcal": 39.78,
+   "actual": 418.152008,
+   "actual_grams": 352.0
+  },
+  "dish_1566838286": {
+   "kcal": 36.06678,
+   "grams": 60.0,
+   "extra_kcal": 0,
+   "actual": 72.5,
+   "actual_grams": 145.0
+  },
+  "dish_1566849987": {
+   "kcal": 286.75,
+   "grams": 275.0,
+   "extra_kcal": 193.5,
+   "actual": 562.969971,
+   "actual_grams": 540.0
+  },
+  "dish_1559844490": {
+   "kcal": 162.739,
+   "grams": 270.0,
+   "extra_kcal": 0,
+   "actual": 108.360001,
+   "actual_grams": 180.0
+  },
+  "dish_1566851616": {
+   "kcal": 401.04999999999995,
+   "grams": 265.0,
+   "extra_kcal": 162.6,
+   "actual": 300.7789,
+   "actual_grams": 248.0
+  },
+  "dish_1560368464": {
+   "kcal": 278.9,
+   "grams": 270.0,
+   "extra_kcal": 63.0,
+   "actual": 349.449951,
+   "actual_grams": 275.0
+  },
+  "dish_1562774159": {
+   "kcal": 55.11126,
+   "grams": 165.0,
+   "extra_kcal": 24.0,
+   "actual": 90.76355,
+   "actual_grams": 129.0
+  },
+  "dish_1562008979": {
+   "kcal": 373.9,
+   "grams": 210.0,
+   "extra_kcal": 90.0,
+   "actual": 382.936646,
+   "actual_grams": 290.0
+  },
+  "dish_1562618000": {
+   "kcal": 300.7,
+   "grams": 290.0,
+   "extra_kcal": 0,
+   "actual": 685.993896,
+   "actual_grams": 448.0
+  },
+  "dish_1565034681": {
+   "kcal": 571.8,
+   "grams": 385.0,
+   "extra_kcal": 44.2,
+   "actual": 323.553284,
+   "actual_grams": 185.0
+  },
+  "dish_1563909580": {
+   "kcal": 610.5,
+   "grams": 400.0,
+   "extra_kcal": 135.0,
+   "actual": 544.311523,
+   "actual_grams": 361.0
+  },
+  "dish_1564773976": {
+   "kcal": 378.65000000000003,
+   "grams": 425.0,
+   "extra_kcal": 88.4,
+   "actual": 516.089478,
+   "actual_grams": 463.0
+  },
+  "dish_1563998244": {
+   "kcal": 222.9,
+   "grams": 170.0,
+   "extra_kcal": 44.2,
+   "actual": 259.479187,
+   "actual_grams": 170.0
+  },
+  "dish_1558635546": {
+   "kcal": 97.6,
+   "grams": 160.0,
+   "extra_kcal": 0,
+   "actual": 60.839996,
+   "actual_grams": 117.0
+  },
+  "dish_1565711570": {
+   "kcal": 655.7,
+   "grams": 335.0,
+   "extra_kcal": 100.38,
+   "actual": 603.827271,
+   "actual_grams": 324.0
+  },
+  "dish_1564773876": {
+   "kcal": 120.8,
+   "grams": 185.0,
+   "extra_kcal": 90.0,
+   "actual": 258.327576,
+   "actual_grams": 219.0
+  },
+  "dish_1558630207": {
+   "kcal": 310.0,
+   "grams": 50.0,
+   "extra_kcal": 27.0,
+   "actual": 670.596008,
+   "actual_grams": 116.0
+  },
+  "dish_1561739238": {
+   "kcal": 225.13437499999998,
+   "grams": 195.0,
+   "extra_kcal": 44.2,
+   "actual": 274.190002,
+   "actual_grams": 257.0
+  },
+  "dish_1558635523": {
+   "kcal": 104.0,
+   "grams": 80.0,
+   "extra_kcal": 45.0,
+   "actual": 55.899998,
+   "actual_grams": 43.0
+  },
+  "dish_1565118729": {
+   "kcal": 340.993075,
+   "grams": 235.0,
+   "extra_kcal": 90.0,
+   "actual": 435.493286,
+   "actual_grams": 248.0
+  },
+  "dish_1558720236": {
+   "kcal": 843.8582050000001,
+   "grams": 415.0,
+   "extra_kcal": 0,
+   "actual": 887.823059,
+   "actual_grams": 407.0
+  },
+  "dish_1568305225": {
+   "kcal": 291.5,
+   "grams": 115.0,
+   "extra_kcal": 64.5,
+   "actual": 428.667786,
+   "actual_grams": 144.0
+  },
+  "dish_1559844323": {
+   "kcal": 374.43925,
+   "grams": 125.0,
+   "extra_kcal": 26.52,
+   "actual": 518.369995,
+   "actual_grams": 161.0
+  },
+  "dish_1562009810": {
+   "kcal": 168.5,
+   "grams": 140.0,
+   "extra_kcal": 90.0,
+   "actual": 119.880005,
+   "actual_grams": 108.0
+  },
+  "dish_1563551194": {
+   "kcal": 328.90000000000003,
+   "grams": 325.0,
+   "extra_kcal": 88.4,
+   "actual": 471.643555,
+   "actual_grams": 400.0
+  },
+  "dish_1564687013": {
+   "kcal": 290.161775,
+   "grams": 240.0,
+   "extra_kcal": 90.0,
+   "actual": 330.840851,
+   "actual_grams": 224.0
+  },
+  "dish_1565123881": {
+   "kcal": 360.3,
+   "grams": 205.0,
+   "extra_kcal": 243.9,
+   "actual": 406.821747,
+   "actual_grams": 515.0
+  },
+  "dish_1562703382": {
+   "kcal": 201.50125000000003,
+   "grams": 120.0,
+   "extra_kcal": 45.0,
+   "actual": 203.869995,
+   "actual_grams": 145.0
+  }
+ }
+}
