@@ -8,6 +8,7 @@ import datetime
 import hashlib
 import json
 import os
+import time
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -37,6 +38,21 @@ def sha256(path: Path) -> str:
         return hashlib.file_digest(handle, "sha256").hexdigest()
 
 
+def fetch(url: str, target: Path, attempts: int = 4) -> None:
+    """Download to a temporary file, retrying dropped connections."""
+    partial = target.with_suffix(".part")
+    for attempt in range(1, attempts + 1):
+        try:
+            urllib.request.urlretrieve(url, partial)
+            break
+        except OSError as error:
+            if attempt == attempts:
+                raise
+            print(f"download failed ({error}), retrying")
+            time.sleep(5 * attempt)
+    partial.replace(target)
+
+
 def download(data_dir: Path) -> Path:
     """Fetch and verify the zips, extract the needed CSVs, return their folder."""
     raw_dir = data_dir / "raw" / datetime.date.today().isoformat()
@@ -47,9 +63,7 @@ def download(data_dir: Path) -> Path:
         url = f"{BASE_URL}{release}.zip"
         archive = raw_dir / f"{release}.zip"
         if not archive.exists():
-            partial = archive.with_suffix(".part")
-            urllib.request.urlretrieve(url, partial)
-            partial.replace(archive)
+            fetch(url, archive)
         actual = sha256(archive)
         if actual != expected:
             raise RuntimeError(f"checksum mismatch for {url}: got {actual}")
