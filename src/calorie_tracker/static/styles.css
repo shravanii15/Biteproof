@@ -302,3 +302,11 @@ input, select, textarea { font-size: max(16px, 1em); }
 .hole { position: fixed; border-radius: 26px; box-shadow: 0 0 0 200vmax rgba(5,5,12,.76); border: 2px solid #c8ff4d; transition: all .3s; }
 .tourcard { position: fixed; left: 50%; transform: translateX(-50%); width: min(440px, calc(100% - 28px)); background: var(--sheet); display: grid; gap: 8px; }
 .tourcard h2 { margin: 0; justify-self: start; }
+
+/* moving between screens */
+#app.from-right { animation: from-right .32s cubic-bezier(.2,.8,.2,1); }
+#app.from-left { animation: from-left .32s cubic-bezier(.2,.8,.2,1); }
+@keyframes from-right { from { opacity: 0; transform: translateX(36px) scale(.985); } }
+@keyframes from-left { from { opacity: 0; transform: translateX(-36px) scale(.985); } }
+nav button { transition: opacity .2s, transform .2s; }
+nav button:active { transform: scale(.88); }

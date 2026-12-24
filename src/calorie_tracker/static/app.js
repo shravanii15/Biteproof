@@ -234,6 +234,7 @@ function tour() {
       h("h2", {}, title), h("p", {}, text), next);
     next.focus({ preventScroll: true });
   };
+  app.classList.remove("from-left", "from-right"); // measure things where they will stay
   document.body.append(overlay);
   go(0);
 }
@@ -393,7 +394,21 @@ function celebrate() {
   }
 }
 
+// A new screen slides in from the side its tab is on, once its content arrives.
+const ORDER = ["today", "menu", "add", "craving", "progress", "me"];
+let shownTab = null;
+let entering = null;
+new MutationObserver(() => {
+  if (!entering) return;
+  app.classList.remove("from-left", "from-right");
+  void app.offsetWidth; // restarts the animation
+  app.classList.add(entering);
+  entering = null;
+}).observe(app, { childList: true });
+
 function markTab() {
+  if (tab !== shownTab) entering = ORDER.indexOf(tab) < ORDER.indexOf(shownTab) ? "from-left" : "from-right";
+  shownTab = tab;
   for (const b of nav.children) b.toggleAttribute("aria-current", b.dataset.tab === tab);
 }
 
