@@ -30,10 +30,22 @@
 
 ## Stack decisions
 
-- **DuckDB** for USDA food data (built by dbt, read-only at run time).
-- **Postgres** for meal logs: Ask My Week needs a read-only database role, which
-  DuckDB does not have. Its queries also need food and nutrient tables, so those
-  will be copied into Postgres after each dbt build.
+The project must cost nothing to run and work on phones for anyone.
+
+- **AI:** Gemini free tier, not the Claude API (which is paid). One call splits a
+  meal or menu into ingredients; code does the USDA lookups. The provider is
+  swappable, and users may add their own free key.
+- **Works without AI:** search, portions and meal logging never call a model.
+- **Frontend:** installable web app served by FastAPI, not Streamlit.
+- **Accounts:** Sign in with Google; no passwords stored. Postgres row-level
+  security keeps each user's meals private.
+- **Hosting:** Render (web) and Neon (Postgres) free plans.
+- **DuckDB** for USDA food data, read-only at run time.
+- **Postgres** for users and meals. Ask My Week will need food tables copied into
+  it and a separate read-only role.
+
+Free limits can change. Google may use free-tier AI input to improve its
+products, so the app must say so before sending anything.
 
 ## Milestones
 
