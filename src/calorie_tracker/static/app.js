@@ -207,8 +207,9 @@ function tour() {
     ["nav .plus", "Log food", "Snap your plate or search by name. Save dishes you cook as recipes."],
     [".craving", "Can I have it?", "Name a craving and see how much of it fits."],
     ["nav [data-tab=menu]", "Menu X-Ray", "Eating out? Photograph the menu to see what's in each dish."],
+    ["nav [data-tab=passport]", "Taste Passport", "Add dishes you love. Menus mark your likely picks, and trips get suggestions."],
     ["nav [data-tab=progress]", "Your progress", "A calendar of your days. Tap one to see what you ate and print it as a Bite Receipt."],
-    ["nav [data-tab=me]", "Make it yours", "Add dishes you love to Taste Passport, change your goal or theme, and wake Bitey."],
+    ["nav [data-tab=me]", "Make it yours", "Change your goal or theme, and wake Bitey for reminders."],
   ].filter(([selector]) => document.querySelector(selector));
   const hole = h("div", { className: "hole" });
   const card = h("div", { className: "card tourcard", role: "dialog", ariaLabel: "App tour" });
@@ -455,7 +456,7 @@ function markTab() {
 function show(next) {
   tab = next;
   markTab();
-  ({ today: showToday, add: showAdd, menu: showMenu, progress: showProgress, me: showMe })[tab]();
+  ({ today: showToday, add: showAdd, menu: showMenu, progress: showProgress, passport: showPassport, me: showMe })[tab]();
 }
 
 function dayRange() {
@@ -1355,7 +1356,7 @@ function reminderCard() {
 }
 
 // Taste Passport: the dishes you love, used to flag likely favourites on menus
-function tasteCard() {
+function tasteCard(changed) {
   const box = h("div", { className: "card taste" });
   const summary = h("div");
   const results = h("div", { className: "chips" });
@@ -1370,8 +1371,8 @@ function tasteCard() {
       h("p", { className: "dim" }, rated.length
         ? (top.length ? `You lean ${top.join(", ")}.` : "Add a dish you love.")
         : "Add 3 to 5 dishes you love. Menus will then show your likely favourites."),
-      h("div", { className: "chips" }, rated.map(chip)),
-      rated.some((r) => r.liked) ? h("button", { className: "cta travelbtn", onclick: () => showTravel(cuisines) }, "✈️ Going somewhere?") : "");
+      h("div", { className: "chips" }, rated.map(chip)));
+    changed(rated.some((r) => r.liked), cuisines);
   };
   let timer;
   const add = async (body) => {
@@ -1410,10 +1411,27 @@ function tasteCard() {
 
 const FLAGS = { American: "🇺🇸", Chinese: "🇨🇳", Ethiopian: "🇪🇹", French: "🇫🇷", Indian: "🇮🇳", Italian: "🇮🇹", Japanese: "🇯🇵", Korean: "🇰🇷", Mediterranean: "🌊", Mexican: "🇲🇽", Portuguese: "🇵🇹", Spanish: "🇪🇸", Thai: "🇹🇭", Turkish: "🇹🇷", Vietnamese: "🇻🇳" };
 
+// your favourites, and what to order where you're going
+function showPassport() {
+  const travel = h("div");
+  let shown = ""; // redraw the trip section only when favourites change what it can say
+  const update = (hasLikes, cuisines) => {
+    if (!hasLikes) {
+      shown = "";
+      return travel.replaceChildren(h("h2", {}, "✈️ Going somewhere?"), h("p", { className: "dim note" }, "Add a dish you love first, then pick a cuisine here."));
+    }
+    if (shown) return travel.querySelector(".pill.on")?.click(); // refresh the open list
+    shown = "yes";
+    travel.replaceChildren(...tripPicker(cuisines));
+  };
+  app.replaceChildren(
+    h("h1", {}, "Taste ", h("span", { className: "grad" }, "Passport")),
+    h("p", { className: "dim" }, "The dishes you love decide your picks, on menus and abroad."),
+    tasteCard(update), travel);
+}
+
 // pick where you're going, see what to order there
-function showTravel(cuisines) {
-  tab = "travel";
-  markTab();
+function tripPicker(cuisines) {
   const results = h("div");
   const dishCard = (dish, why) => h("div", { className: "card meal" }, h("strong", {}, dish.name),
     h("p", { className: "yourpick" }, why), h("p", { className: "dim" }, dish.ingredients.replaceAll(";", ",")));
@@ -1430,14 +1448,12 @@ function showTravel(cuisines) {
         skip.length ? h("h2", {}, "Maybe skip") : "",
         ...skip.map((d) => dishCard(d, d.unusual.length ? `🤷 ${d.unusual.join(", ")}: not your usual` : "🤷 not much like your favourites")),
         h("p", { className: "dim note" }, "Based on taste only. Ingredients are typical ones, so ask the restaurant about allergies."));
+      results.scrollIntoView({ behavior: "smooth", block: "start" });
     };
     return chip;
   });
-  app.replaceChildren(
-    h("div", { className: "row" }, h("h1", {}, "Where ", h("span", { className: "grad" }, "to?")),
-      h("button", { className: "pill", onclick: () => show("me") }, "‹ Back")),
-    h("p", { className: "dim" }, "Pick the food you're about to meet."),
-    h("div", { className: "chips travel" }, chips), results);
+  return [h("h2", {}, "✈️ Going somewhere?"), h("p", { className: "dim" }, "Pick the food you're about to meet."),
+    h("div", { className: "chips travel" }, chips), results];
 }
 
 // thumbs on a logged meal teach the passport
@@ -1473,8 +1489,6 @@ function showMe() {
     h("h1", {}, `yo, ${userName}`),
     h("h2", {}, "Your daily target"),
     targetCard(),
-    h("h2", {}, "Taste Passport"),
-    tasteCard(),
     h("h2", {}, "Reminders"),
     reminderCard(),
     h("h2", {}, "Pick your vibe"),
