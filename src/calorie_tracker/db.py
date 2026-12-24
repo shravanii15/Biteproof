@@ -5,6 +5,7 @@ the rows of the user named in `app.user_id`, so a query that forgets its
 `where user_id = ...` still cannot read anyone else's meals.
 """
 import os
+import re
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -12,6 +13,13 @@ import psycopg
 from psycopg.rows import dict_row
 
 SCHEMA = Path(__file__).with_name("schema.sql")
+
+
+def database_url() -> str:
+    """DATABASE_URL, forgiving a pasted `DATABASE_URL=` prefix, quotes or newline."""
+    value = os.environ.get("DATABASE_URL", "").strip()
+    found = re.search(r"postgres(?:ql)?://[^\s'\"]+", value)
+    return found.group() if found else value
 
 
 def init_schema(admin_url: str, app_password: str) -> None:
@@ -30,7 +38,7 @@ def init_schema(admin_url: str, app_password: str) -> None:
 @contextmanager
 def connect(user_id: str | None = None):
     """One transaction as the app role, optionally scoped to a user."""
-    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as con:
+    with psycopg.connect(database_url(), row_factory=dict_row) as con:
         if user_id is not None:
             con.execute("select set_config('app.user_id', %s, true)", [str(user_id)])
         yield con
@@ -38,13 +46,11 @@ def connect(user_id: str | None = None):
 
 def diagnose() -> str:
     """Why the database is unusable, in words that never include the settings."""
-    url = os.environ.get("DATABASE_URL", "")
+    url = database_url()
     if not url:
         return "DATABASE_URL is not set"
     if not url.startswith(("postgresql://", "postgres://")):
-        return "DATABASE_URL must start with postgresql:// (no quotes, spaces or name in front)"
-    if url != url.strip() or any(c.isspace() for c in url):
-        return "DATABASE_URL contains spaces or line breaks"
+        return "DATABASE_URL does not contain a postgresql:// connection string"
     try:
         with psycopg.connect(url, connect_timeout=10) as con:
             user = con.execute("select current_user").fetchone()[0]
