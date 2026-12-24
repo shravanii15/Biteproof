@@ -176,7 +176,8 @@ async function start(name) {
 function home() {
   nav.hidden = false;
   dayOffset = 0;
-  show("today");
+  // opened by tapping a reminder
+  show(location.search === "?add" ? "add" : "today");
 }
 
 // One question per screen; the answers make the daily number the app is built around.
@@ -907,8 +908,78 @@ function targetCard() {
   return box;
 }
 
+// Bitey, the little creature that sends the reminders
+const bitey = () => h("div", { className: "bitey", ariaHidden: "true" }, h("i"), h("i"), h("b"));
+const DEFAULT_TIMES = { breakfast: "09:00", lunch: "13:00", dinner: "20:00" };
+const pushSupported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+const keyBytes = (text) => Uint8Array.from(atob(text.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+
+async function dropPushSubscription() {
+  if (!pushSupported()) return;
+  const registration = await navigator.serviceWorker.getRegistration();
+  const subscription = await registration?.pushManager.getSubscription();
+  await subscription?.unsubscribe();
+}
+
+function reminderCard() {
+  const box = h("div", { className: "card bitecard" }, "Loading…");
+  const intro = (text) => h("div", { className: "row" }, bitey(), h("div", { className: "grow" }, h("strong", {}, "Hi, I'm Bitey"), h("p", { className: "dim" }, text)));
+
+  const draw = async () => {
+    const { public_key, slots } = await api("/api/reminders");
+    if (!public_key) return box.replaceChildren(intro("I'm still hatching. Reminders aren't switched on for this app yet."));
+    if (!pushSupported()) {
+      return box.replaceChildren(intro(isIOS && !installed()
+        ? "On iPhone, add Biteproof to your home screen and open it from there. Then I can ping you."
+        : "This browser can't receive notifications."), installButton() || "");
+    }
+    const registration = await navigator.serviceWorker.ready;
+    const on = slots && Notification.permission === "granted" && await registration.pushManager.getSubscription();
+    const rows = Object.entries(DEFAULT_TIMES).map(([slot, usual]) => {
+      const check = h("input", { type: "checkbox", checked: on ? slot in slots : true });
+      const time = h("input", { type: "time", value: (on && slots[slot]) || usual, ariaLabel: `${slot} time` });
+      return { slot, check, time, row: h("div", { className: "row slot" }, h("label", { className: "check" }, check, slot), time) };
+    });
+    const save = async () => {
+      const chosen = Object.fromEntries(rows.filter((r) => r.check.checked && r.time.value).map((r) => [r.slot, r.time.value]));
+      if (!Object.keys(chosen).length) return toast("Pick at least one meal");
+      // must be asked directly from the tap, or iPhones refuse
+      if (await Notification.requestPermission() !== "granted") return toast("Notifications are blocked in your settings");
+      try {
+        const subscription = await registration.pushManager.getSubscription()
+          || await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(public_key) });
+        await api("/api/reminders", { method: "PUT", body: { subscription: subscription.toJSON(), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, slots: chosen } });
+      } catch {
+        return toast("Couldn't switch reminders on");
+      }
+      toast("Bitey is on it 🐣");
+      celebrate();
+      draw();
+    };
+    box.replaceChildren(
+      intro(on ? "I'm awake! I stay quiet if you've already logged." : "Pick your meal times and I'll nudge you. Never about how much you ate."),
+      ...rows.map((r) => r.row),
+      h("button", { className: "cta", onclick: save }, on ? "Save times" : "Wake up Bitey"),
+      on ? h("div", { className: "row" },
+        h("button", { className: "pill", onclick: async () => {
+          const { sent } = await api("/api/reminders/test", { method: "POST" });
+          toast(sent ? "Sent! Check your notifications" : "Couldn't send. Switch off and on again.");
+        } }, "Say hi 👋"),
+        h("button", { className: "dim", onclick: async () => {
+          await api("/api/reminders", { method: "DELETE" });
+          await dropPushSubscription();
+          draw();
+        } }, "Let Bitey sleep 💤")) : "");
+  };
+  draw().catch(() => (box.textContent = "Couldn't load reminders."));
+  return box;
+}
+
 function showMe() {
   const signOut = async () => {
+    // the next person on this phone must not get your reminders
+    await api("/api/reminders", { method: "DELETE" }).catch(() => {});
+    await dropPushSubscription().catch(() => {});
     await api("/api/auth/logout", { method: "POST" });
     plate = [];
     scan = null;
@@ -925,6 +996,8 @@ function showMe() {
     h("h1", {}, `yo, ${userName}`),
     h("h2", {}, "Your daily target"),
     targetCard(),
+    h("h2", {}, "Reminders"),
+    reminderCard(),
     h("h2", {}, "Pick your vibe"),
     h("div", { className: "chips" }, Object.entries(THEMES).map(([name, [label]]) =>
       h("button", { className: document.documentElement.dataset.theme === name ? "pill on" : "pill", onclick: () => { setTheme(name); showMe(); } }, label))),
@@ -939,6 +1012,9 @@ function showMe() {
 }
 
 for (const button of nav.children) button.onclick = () => show(button.dataset.tab);
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("/sw.js");
+  navigator.serviceWorker.addEventListener("message", (event) => event.data === "add" && !nav.hidden && show("add"));
+}
 
 fetch("/api/me").then(async (r) => (r.ok ? start((await r.json()).name) : showLogin())).catch(() => toast("You're offline 📡"));

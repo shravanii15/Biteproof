@@ -94,3 +94,12 @@ In [Google Cloud Console](https://console.cloud.google.com/):
 
 After a change to `schema.sql`, run step 3 with `--update` added. That applies the
 change and keeps the app's password, so Render needs no edits.
+
+## Reminders (optional)
+
+Reminders need one secret of at least 32 characters, saved in two places under the name
+`REMINDER_SECRET`: the service's environment variables on Render, and the GitHub
+repository's Actions secrets. The `Reminders` workflow then calls the app every 15 minutes.
+That also keeps the free Render service awake, which uses up to 744 of its 750 free
+hours a month. GitHub may run the schedule late, and pauses it after 60 days without
+repository activity.

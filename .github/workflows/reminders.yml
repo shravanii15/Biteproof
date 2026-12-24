@@ -1,0 +1,18 @@
+# Wakes the app every 15 minutes so it can send due meal reminders.
+# Needs the repository secret REMINDER_SECRET, the same value as on Render.
+name: Reminders
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+permissions: {}
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          REMINDER_SECRET: ${{ secrets.REMINDER_SECRET }}
+        run: |
+          if [ -z "$REMINDER_SECRET" ]; then echo "Not set up yet"; exit 0; fi
+          curl --fail --silent --show-error --max-time 120 --retry 2 -X POST \
+            -H "X-Reminder-Key: $REMINDER_SECRET" https://biteproof.onrender.com/api/reminders/run

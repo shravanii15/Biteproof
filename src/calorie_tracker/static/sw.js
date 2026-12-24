@@ -14,3 +14,16 @@ self.addEventListener("fetch", (event) => {
       .catch(() => caches.match(event.request)),
   );
 });
+
+// Bitey's reminders
+self.addEventListener("push", (event) => {
+  const { title, body } = event.data ? event.data.json() : { title: "Bitey 🐣", body: "" };
+  event.waitUntil(self.registration.showNotification(title, { body, icon: "/icon-192.png", badge: "/icon-192.png" }));
+});
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: "window" }).then((windows) =>
+      windows.length ? windows[0].focus().then((w) => w.postMessage("add")) : self.clients.openWindow("/?add")),
+  );
+});

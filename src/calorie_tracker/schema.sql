@@ -81,3 +81,32 @@ alter table recipes enable row level security;
 drop policy if exists own_recipes on recipes;
 create policy own_recipes on recipes to calorie_app
     using (user_id = nullif(current_setting('app.user_id', true), '')::uuid);
+
+-- where to send Bitey's reminders, and when
+create table if not exists push_subscriptions (
+    user_id uuid not null references users on delete cascade,
+    endpoint text not null,
+    p256dh text not null,
+    auth text not null,
+    timezone text not null,
+    slots jsonb not null,
+    sent jsonb not null default '{}',
+    primary key (user_id, endpoint)
+);
+grant select, insert, update, delete on push_subscriptions to calorie_app;
+alter table push_subscriptions enable row level security;
+drop policy if exists own_pushes on push_subscriptions;
+create policy own_pushes on push_subscriptions to calorie_app
+    using (user_id = nullif(current_setting('app.user_id', true), '')::uuid);
+
+-- the scheduled sender has no signed-in user; this is its only view across users
+create or replace function reminder_targets()
+returns table (user_id uuid, endpoint text, p256dh text, auth text, timezone text,
+               slots jsonb, sent jsonb, last_meal timestamptz)
+language sql security definer set search_path = public as $$
+    select p.user_id, p.endpoint, p.p256dh, p.auth, p.timezone, p.slots, p.sent,
+           (select max(m.eaten_at) from meals m where m.user_id = p.user_id)
+    from push_subscriptions p
+$$;
+revoke all on function reminder_targets() from public;
+grant execute on function reminder_targets() to calorie_app;

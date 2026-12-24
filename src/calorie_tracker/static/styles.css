@@ -235,3 +235,15 @@ article.meal details { margin: 0; }
 .confetti { position: fixed; top: -40px; font-size: 1.6rem; pointer-events: none; z-index: 20; animation: fall 1.4s ease-in forwards; }
 @keyframes slide { to { transform: translateX(-50%); } }
 @keyframes fall { to { transform: translateY(105vh) rotate(360deg); opacity: .2; } }
+
+/* Bitey */
+.bitey { width: 68px; height: 62px; flex: none; position: relative; border-radius: 50% 50% 46% 46%; background: linear-gradient(160deg, #ffe94d, #ffb14d); animation: bob 2s ease-in-out infinite alternate; }
+.bitey i { position: absolute; top: 22px; width: 10px; height: 13px; border-radius: 50%; background: #17102b; animation: blink 4s infinite; }
+.bitey i:first-child { left: 18px; }
+.bitey i:nth-child(2) { right: 18px; }
+.bitey b { position: absolute; left: 50%; bottom: 10px; width: 18px; height: 10px; margin-left: -9px; border-radius: 0 0 18px 18px; background: #ff5f8f; }
+@keyframes blink { 94%, 98% { transform: scaleY(.1); } }
+.bitecard { display: grid; gap: 12px; }
+.slot { text-transform: capitalize; }
+.slot .check { display: flex; align-items: center; gap: 10px; }
+.slot input[type=time] { font-size: 16px; color: var(--text); background: var(--sheet); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; }

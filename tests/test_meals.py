@@ -3,6 +3,7 @@
 Set TEST_DATABASE_ADMIN_URL to a disposable database; its meal data is wiped.
 """
 import os
+from datetime import datetime, timezone
 from urllib.parse import urlsplit, urlunsplit
 
 import psycopg
@@ -127,3 +128,30 @@ def test_recipe_logs_one_serving_and_stays_private(client_for):
     assert meal["items"][0]["grams"] == pytest.approx(50)
     assert meal["name"] == "Big batch"
     assert asha.delete(f"/api/recipes/{recipe_id}").status_code == 204
+
+
+def test_reminders_send_once_and_stay_private(client_for, monkeypatch):
+    from calorie_tracker import reminders
+
+    secret = "s" * 40
+    monkeypatch.setenv("REMINDER_SECRET", secret)
+    sent = []
+    monkeypatch.setattr(reminders, "_push", lambda row, title, body: sent.append(body) or True)
+    asha, ben = client_for("asha"), client_for("ben")
+    clock = datetime.now(timezone.utc).strftime("%H:%M")
+    body = {
+        "subscription": {"endpoint": "https://web.push.apple.com/abc",
+                         "keys": {"p256dh": "p" * 40, "auth": "a" * 20}},
+        "timezone": "UTC", "slots": {"lunch": clock},
+    }
+    assert asha.put("/api/reminders", json=body).status_code == 204
+    bad = {**body, "subscription": {**body["subscription"], "endpoint": "https://example.com/x"}}
+    assert asha.put("/api/reminders", json=bad).status_code == 422
+    assert ben.get("/api/reminders").json()["slots"] is None
+
+    anyone = TestClient(api.app, base_url="https://testserver")
+    assert anyone.post("/api/reminders/run", headers={"X-Reminder-Key": "wrong"}).status_code == 401
+    run = lambda: anyone.post("/api/reminders/run", headers={"X-Reminder-Key": secret}).json()
+    assert run()["sent"] == 1
+    assert run()["sent"] == 0
+    assert len(sent) == 1
