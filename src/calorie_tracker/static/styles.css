@@ -310,3 +310,8 @@ nav button { transition: opacity .2s, transform .2s; }
 nav button:active { transform: scale(.88); }
 .birthday input { font-size: 1.9rem; min-height: 64px; }
 .choice small em { display: block; font-style: normal; font-weight: 800; color: var(--accent); margin-top: 3px; }
+
+.yourpick { font-weight: 800; font-size: .85rem; color: var(--accent); margin: 0 0 8px; }
+.taste .search { margin: 8px 0; }
+.taste .chips { margin: 8px 0 0; }
+.thumbs { padding: 10px 0; }

@@ -171,3 +171,15 @@ def test_goal_preview_stores_nothing(client_for):
     options = asha.post("/api/profile/preview", json=body).json()
     assert options["lose"]["kcal"] < options["maintain"]["kcal"] < options["gain"]["kcal"]
     assert asha.get("/api/profile").json()["profile"] is None
+
+
+def test_tastes_stay_private_and_only_listed_dishes_are_accepted(client_for):
+    asha, ben = client_for("asha"), client_for("ben")
+    assert asha.put("/api/taste", json={"name": "butter chicken"}).status_code == 204
+    assert asha.put("/api/taste", json={"name": "made up dish"}).status_code == 422
+    assert asha.get("/api/taste").json()["rated"] == [{"name": "butter chicken", "liked": True}]
+    assert ben.get("/api/taste").json()["rated"] == []
+    menu = {"dishes": ["chicken, butter, cream, tomato"]}
+    assert asha.post("/api/taste/match", json=menu).json()[0]["like"] == "butter chicken"
+    assert ben.post("/api/taste/match", json=menu).json() == [None]
+    assert asha.delete("/api/taste", params={"name": "butter chicken"}).status_code == 204

@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from psycopg.types.json import Jsonb
 from pydantic import AwareDatetime, BaseModel, Field
 
-from calorie_tracker import auth, db, gemini, menu, reminders
+from calorie_tracker import auth, db, gemini, menu, reminders, taste
 from calorie_tracker.portions import convert_portion
 from calorie_tracker.search import FoodIndex
 from calorie_tracker.targets import PROTEIN_PER_KG, Profile, Targets, daily_targets
@@ -475,6 +475,7 @@ def delete_meal(meal_id: UUID, user: dict = Depends(auth.current_user)) -> None:
 
 
 app.include_router(reminders.router)
+app.include_router(taste.router)
 
 if STATIC.is_dir():
     app.mount("/", StaticFiles(directory=STATIC, html=True), name="static")

@@ -103,11 +103,11 @@ const cache = new Map();
 let changes = 0; // answers fetched before a change are not kept
 
 async function api(path, { method = "GET", body } = {}) {
-  const reusable = method === "GET" && /^\/api\/(meals|profile|recipes|reminders)/.test(path);
+  const reusable = method === "GET" && /^\/api\/(meals|profile|recipes|reminders|taste)/.test(path);
   const hit = reusable && cache.get(path);
   if (hit && Date.now() - hit.at < 60_000) return structuredClone(hit.data);
   const forget = () => { changes += 1; cache.clear(); };
-  if (method !== "GET") forget();
+  if (method !== "GET" && path !== "/api/taste/match") forget();
   const before = changes;
   let response;
   try {
@@ -130,7 +130,7 @@ async function api(path, { method = "GET", body } = {}) {
     throw new Error(`${response.status} ${path}`);
   }
   const data = response.status === 204 ? null : await response.json();
-  if (method !== "GET") forget();
+  if (method !== "GET" && path !== "/api/taste/match") forget();
   else if (reusable && before === changes) cache.set(path, { at: Date.now(), data: structuredClone(data) });
   return data;
 }
@@ -208,7 +208,7 @@ function tour() {
     [".craving", "Can I have it?", "Name a craving and see how much of it fits."],
     ["nav [data-tab=menu]", "Menu X-Ray", "Eating out? Photograph the menu to see what's in each dish."],
     ["nav [data-tab=progress]", "Your progress", "A calendar of your days. Tap one to see what you ate and print it as a Bite Receipt."],
-    ["nav [data-tab=me]", "Make it yours", "Change your goal or theme, and wake Bitey for reminders."],
+    ["nav [data-tab=me]", "Make it yours", "Add dishes you love to Taste Passport, change your goal or theme, and wake Bitey."],
   ].filter(([selector]) => document.querySelector(selector));
   const hole = h("div", { className: "hole" });
   const card = h("div", { className: "card tourcard", role: "dialog", ariaLabel: "App tour" });
@@ -697,8 +697,10 @@ function drawDishes(results) {
   const advice = h("div");
   const search = h("input", { className: "search", type: "search", placeholder: "find a dish or ingredient 🔎", ariaLabel: "Search this menu" });
   let left = null;
+  const yours = new Map(); // dish -> why it is a likely favourite
 
   const card = (dish, best) => h("article", { className: best ? "card meal best" : "card meal" },
+    yours.has(dish) && h("p", { className: "yourpick" }, `💚 Your pick · ${yours.get(dish).traits.join(", ")}, like your ${yours.get(dish).like}`),
     h("details", {},
       h("summary", {}, h("strong", {}, `${best ? "🏆 " : ""}${dish.name}`),
         h("div", {}, dish.items.length
@@ -744,6 +746,11 @@ function drawDishes(results) {
   drawChips();
   draw();
   leftToday().then((value) => { left = value; draw(); }).catch(() => {});
+  const described = scan.dishes.map((d) => [d.name, d.description, ...d.items.map((i) => i.name), ...d.missing].join("; "));
+  api("/api/taste/match", { method: "POST", body: { dishes: described } }).then((why) => {
+    why.forEach((reason, n) => reason && yours.set(scan.dishes[n], reason));
+    draw();
+  }).catch(() => {});
 }
 
 // Proof: where a number comes from, with the sum and a link to the source.
@@ -913,6 +920,7 @@ function mealCard(meal, changed = showToday) {
           h("div", { className: "row" }, h("span", {}, i.name), h("span", { className: "kcal" }, `${Math.round(i.kcal)}`)),
           h("div", { className: "dim" }, `${i.unit === "g" ? "" : `${i.amount} × ${friendly(i.unit)} · `}${Math.round(i.grams)} g `, proofButton(i.food_id, i.grams), " ",
             i.confidence !== "high" && h("span", { className: "tag" }, `${Math.round(i.grams_low)}–${Math.round(i.grams_high)} g`))))),
+      thumbs(meal, title),
       h("button", { className: "dim", onclick: remove }, "🗑️ Delete meal")));
 }
 
@@ -1346,6 +1354,56 @@ function reminderCard() {
   return box;
 }
 
+// Taste Passport: the dishes you love, used to flag likely favourites on menus
+function tasteCard() {
+  const box = h("div", { className: "card taste" });
+  const summary = h("div");
+  const results = h("div", { className: "chips" });
+  const input = h("input", { className: "search", type: "search", placeholder: "butter chicken, pad thai, tacos…", ariaLabel: "Find a dish you love", maxLength: 60 });
+  const draw = async () => {
+    const { rated, top } = await api("/api/taste");
+    const chip = (row) => h("button", { className: row.liked ? "pill on" : "pill", ariaLabel: `Remove ${row.name}`, onclick: async () => {
+      await api(`/api/taste?name=${encodeURIComponent(row.name)}`, { method: "DELETE" });
+      draw();
+    } }, `${row.liked ? "💚" : "👎"} ${row.name} ✕`);
+    summary.replaceChildren(
+      h("p", { className: "dim" }, rated.length
+        ? (top.length ? `You lean ${top.join(", ")}.` : "Add a dish you love.")
+        : "Add 3 to 5 dishes you love. Menus will then show your likely favourites."),
+      h("div", { className: "chips" }, rated.map(chip)));
+  };
+  let timer;
+  input.oninput = () => {
+    clearTimeout(timer);
+    timer = setTimeout(async () => {
+      const query = input.value.trim();
+      const found = query ? await api(`/api/taste/dishes?q=${encodeURIComponent(query)}`) : [];
+      if (query !== input.value.trim()) return;
+      results.replaceChildren(...found.map((dish) => h("button", { className: "pill", onclick: async () => {
+        await api("/api/taste", { method: "PUT", body: { name: dish.name } });
+        input.value = "";
+        results.replaceChildren();
+        draw();
+      } }, `＋ ${dish.name}`)));
+      if (query && !found.length) results.replaceChildren(h("p", { className: "dim" }, "Not in the list yet. Try another, or a cuisine such as Thai."));
+    }, 200);
+  };
+  box.append(summary, input, results);
+  draw().catch(() => box.replaceChildren(h("p", { className: "dim" }, "Couldn't load your Taste Passport.")));
+  return box;
+}
+
+// thumbs on a logged meal teach the passport
+function thumbs(meal, title) {
+  const rate = async (liked) => {
+    await api("/api/taste", { method: "PUT", body: { name: title.slice(0, 80), liked, food_names: meal.items.map((i) => i.name) } });
+    toast(liked ? "Noted, you liked it 💚" : "Noted, not your thing");
+  };
+  return h("div", { className: "row thumbs" }, h("span", { className: "dim" }, "Did you like it?"),
+    h("span", {}, h("button", { className: "pill", ariaLabel: "Liked it", onclick: () => rate(true) }, "👍"), " ",
+      h("button", { className: "pill", ariaLabel: "Didn't like it", onclick: () => rate(false) }, "👎")));
+}
+
 function showMe() {
   const signOut = async () => {
     // the next person on this phone must not get your reminders
@@ -1368,6 +1426,8 @@ function showMe() {
     h("h1", {}, `yo, ${userName}`),
     h("h2", {}, "Your daily target"),
     targetCard(),
+    h("h2", {}, "Taste Passport"),
+    tasteCard(),
     h("h2", {}, "Reminders"),
     reminderCard(),
     h("h2", {}, "Pick your vibe"),

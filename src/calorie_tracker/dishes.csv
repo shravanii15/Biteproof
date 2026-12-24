@@ -1,0 +1,94 @@
+name,cuisine,ingredients
+butter chicken,Indian,chicken; butter; cream; tomato; chili; naan bread
+chicken tikka masala,Indian,chicken; yogurt; cream; tomato; chili
+palak paneer,Indian,paneer; spinach; cream; garlic
+chana masala,Indian,chickpeas; tomato; chili; onion
+dal tadka,Indian,lentils; butter; garlic; chili
+chicken biryani,Indian,chicken; rice; yogurt; chili
+masala dosa,Indian,rice; lentils; potato; chili
+idli sambar,Indian,rice; lentils; tamarind; chili
+samosa,Indian,potato; peas; fried; chili
+tandoori chicken,Indian,chicken; yogurt; chili; lemon; grilled
+pav bhaji,Indian,potato; tomato; butter; bread; chili
+gulab jamun,Indian,sugar; syrup; fried
+kung pao chicken,Chinese,chicken; chili; peanuts; soy sauce; vinegar
+mapo tofu,Chinese,tofu; pork; chili; soy sauce
+sweet and sour pork,Chinese,pork; fried; sugar; vinegar; pineapple
+fried rice,Chinese,rice; egg; soy sauce; fried
+lo mein,Chinese,noodle; soy sauce; cabbage; carrot
+dumplings,Chinese,pork; cabbage; garlic; soy sauce; dough
+hot and sour soup,Chinese,broth; tofu; mushroom; vinegar; chili
+peking duck,Chinese,duck; syrup; bread; cucumber
+dan dan noodles,Chinese,noodle; pork; chili; peanuts
+spring rolls,Chinese,cabbage; carrot; fried; dough
+sushi,Japanese,rice; fish; vinegar; soy sauce; wasabi
+salmon sashimi,Japanese,salmon; soy sauce; wasabi
+tonkotsu ramen,Japanese,noodle; pork; broth; egg; soy sauce
+chicken teriyaki,Japanese,chicken; teriyaki; soy sauce; sugar; rice
+tempura,Japanese,shrimp; fried; vegetables
+miso soup,Japanese,miso; tofu; broth
+chicken katsu curry,Japanese,chicken; fried; curry; rice
+udon,Japanese,noodle; broth; soy sauce
+gyoza,Japanese,pork; cabbage; garlic; dough; fried
+pad thai,Thai,noodle; shrimp; egg; peanuts; tamarind; lime; sugar
+green curry,Thai,chicken; coconut milk; chili; eggplant; rice
+red curry,Thai,chicken; coconut milk; chili; rice
+tom yum,Thai,shrimp; broth; chili; lime; mushroom
+massaman curry,Thai,beef; coconut milk; peanuts; potato; curry
+papaya salad,Thai,chili; lime; fish sauce; peanuts; salad
+mango sticky rice,Thai,mango; rice; coconut milk; sugar
+basil chicken,Thai,chicken; chili; garlic; soy sauce; rice
+bibimbap,Korean,rice; beef; egg; gochujang; vegetables
+bulgogi,Korean,beef; soy sauce; sugar; garlic; grilled
+kimchi jjigae,Korean,kimchi; pork; tofu; chili; broth
+korean fried chicken,Korean,chicken; fried; gochujang; sugar
+japchae,Korean,noodle; beef; soy sauce; spinach
+tteokbokki,Korean,rice; gochujang; chili; sugar
+tacos al pastor,Mexican,pork; tortilla; pineapple; chili; lime
+carne asada tacos,Mexican,beef; tortilla; lime; salsa; grilled
+chicken burrito,Mexican,chicken; tortilla; rice; beans; cheese; salsa
+quesadilla,Mexican,tortilla; cheese
+guacamole,Mexican,avocado; lime; onion; jalapeno
+enchiladas,Mexican,chicken; tortilla; cheese; chili; tomato
+chile relleno,Mexican,pepper; cheese; egg; fried; chili
+elote,Mexican,corn; mayo; cheese; chili; lime
+churros,Mexican,dough; fried; sugar; chocolate
+margherita pizza,Italian,dough; tomato; mozzarella cheese; basil
+pepperoni pizza,Italian,dough; tomato; mozzarella cheese; sausage
+spaghetti carbonara,Italian,spaghetti; egg; bacon; parmesan cheese
+bolognese,Italian,pasta; beef; tomato; parmesan cheese
+fettuccine alfredo,Italian,pasta; cream; butter; parmesan cheese
+lasagna,Italian,pasta; beef; tomato; mozzarella cheese
+mushroom risotto,Italian,rice; mushroom; butter; parmesan cheese
+pesto pasta,Italian,pasta; basil; parmesan cheese; garlic
+tiramisu,Italian,mascarpone; sugar; chocolate; egg
+caprese salad,Italian,tomato; mozzarella cheese; basil
+cheeseburger,American,beef; cheese; bun; lettuce; tomato; fried
+fried chicken,American,chicken; fried
+mac and cheese,American,pasta; cheese; butter; cream
+bbq ribs,American,pork; sugar; vinegar; grilled
+caesar salad,American,lettuce; parmesan cheese; dressing; chicken
+buffalo wings,American,chicken; hot sauce; butter; fried
+club sandwich,American,chicken; bacon; bread; mayo; tomato
+pancakes,American,egg; butter; syrup; dough
+chocolate chip cookie,American,sugar; butter; chocolate
+cheesecake,American,cream; cheese; sugar
+hummus with pita,Mediterranean,chickpeas; lemon; garlic; pita
+falafel,Mediterranean,chickpeas; fried; garlic
+chicken shawarma,Mediterranean,chicken; yogurt; garlic; pita; grilled
+greek salad,Mediterranean,tomato; cucumber; feta cheese; olive; lemon
+lamb kebab,Mediterranean,lamb; garlic; grilled
+moussaka,Mediterranean,eggplant; lamb; cream; cheese
+baklava,Mediterranean,honey; sugar; nuts; butter
+shakshuka,Mediterranean,egg; tomato; chili; garlic
+bacalhau a bras,Portuguese,cod fish; egg; potato; fried
+arroz de pato,Portuguese,duck; rice; sausage
+francesinha,Portuguese,beef; sausage; cheese; bread; tomato
+caldo verde,Portuguese,potato; cabbage; sausage; broth
+pastel de nata,Portuguese,cream; egg; sugar; dough
+grilled sardines,Portuguese,sardine fish; lemon; grilled
+doro wat,Ethiopian,chicken; berbere; butter; egg
+misir wat,Ethiopian,lentils; berbere; onion
+kitfo,Ethiopian,beef; butter; chili
+shiro,Ethiopian,chickpeas; berbere; garlic
+gomen,Ethiopian,spinach; garlic

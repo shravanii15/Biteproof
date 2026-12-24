@@ -110,3 +110,17 @@ language sql security definer set search_path = public as $$
 $$;
 revoke all on function reminder_targets() from public;
 grant execute on function reminder_targets() to calorie_app;
+
+-- Taste Passport: dishes and meals the user liked or didn't
+create table if not exists tastes (
+    user_id uuid not null references users on delete cascade,
+    name text not null,
+    ingredients text not null,
+    liked boolean not null,
+    primary key (user_id, name)
+);
+grant select, insert, update, delete on tastes to calorie_app;
+alter table tastes enable row level security;
+drop policy if exists own_tastes on tastes;
+create policy own_tastes on tastes to calorie_app
+    using (user_id = nullif(current_setting('app.user_id', true), '')::uuid);
