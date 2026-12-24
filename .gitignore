@@ -15,3 +15,9 @@ logs/
 .user.yml
 # personal planning doc, kept out of the public repo
 *.pdf
+.tools/
+.neon
+# local AI tool setup
+.claude/
+.mcp.json
+skills-lock.json
