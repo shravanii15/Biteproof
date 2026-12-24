@@ -38,7 +38,7 @@ To put it online for free, follow [DEPLOY.md](DEPLOY.md).
 
 Nutrition data: U.S. Department of Agriculture, Agricultural Research Service,
 [FoodData Central](https://fdc.nal.usda.gov/) (public domain). `tests/fixtures`
-holds a small sample of it.
+holds a small sample of it, and `vendor/usda` a verified copy of one release.
 
 ## Attribution
 

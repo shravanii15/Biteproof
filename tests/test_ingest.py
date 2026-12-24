@@ -20,3 +20,11 @@ def test_download_retries_dropped_connections(tmp_path, monkeypatch):
     calls.clear()
     with pytest.raises(ConnectionResetError):
         ingest.fetch("https://example.test/a.zip", tmp_path / "b.zip", attempts=2)
+
+
+def test_vendored_files_match_their_recorded_checksums():
+    copies = list((ingest.Path(__file__).parents[1] / ingest.VENDOR_DIR).glob("*.zip"))
+    assert copies
+    expected = {release: digest for release, digest in ingest.DATASETS.values()}
+    for copy in copies:
+        assert ingest.sha256(copy) == expected[copy.stem]

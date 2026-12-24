@@ -8,6 +8,7 @@ import datetime
 import hashlib
 import json
 import os
+import shutil
 import time
 import urllib.request
 import zipfile
@@ -22,6 +23,9 @@ DATASETS = {
     "sr_legacy": ("sr_legacy_food_csv_2018-04", "b80817294b8850530aaedf2e515c02593b1824f763a0ff356e5c2081643e6fd0"),
     "survey": ("survey_food_csv_2024-10-31", "5ccc25ec2777a8982fbb61378a42f415316173eb11e48c9a8ba4cb19f5a4f29c"),
 }
+# Verified copies kept in the repo for files USDA serves unreliably: in December
+# 2026 some of its servers returned a Foundation zip with no food tables.
+VENDOR_DIR = Path("vendor/usda")
 # table -> datasets that ship it
 TABLES = {
     "food": ["foundation", "sr_legacy", "survey"],
@@ -62,7 +66,10 @@ def download(data_dir: Path) -> Path:
     for dataset, (release, expected) in DATASETS.items():
         url = f"{BASE_URL}{release}.zip"
         archive = raw_dir / f"{release}.zip"
-        if not archive.exists():
+        vendored = VENDOR_DIR / f"{release}.zip"
+        if vendored.exists():
+            shutil.copyfile(vendored, archive)
+        elif not archive.exists():
             fetch(url, archive)
         actual = sha256(archive)
         if actual != expected:

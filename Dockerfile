@@ -7,6 +7,7 @@ RUN pip install --no-cache-dir -c constraints.txt .
 
 # Build the food warehouse into the image: the free host has no permanent disk.
 COPY dbt ./dbt
+COPY vendor ./vendor
 RUN python -m calorie_tracker.ingest \
     && dbt build --project-dir dbt --profiles-dir dbt \
     && rm -rf data/raw data/csv dbt/target dbt/logs logs

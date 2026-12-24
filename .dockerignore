@@ -3,6 +3,7 @@
 !constraints.txt
 !src
 !dbt
+!vendor
 **/__pycache__
 **/*.egg-info
 dbt/target

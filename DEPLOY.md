@@ -99,7 +99,7 @@ In [Google Cloud Console](https://console.cloud.google.com/):
 
 | Symptom | Likely cause |
 |---|---|
-| Build stops at `checksum mismatch` or a download error | USDA changed or moved a file; update `DATASETS` in `ingest.py` |
+| Build stops at `checksum mismatch` or a download error | USDA changed or moved a file; update `DATASETS` in `ingest.py`, or keep a verified copy in `vendor/usda` |
 | Sign-in button missing, or "origin is not allowed" | Wrong `GOOGLE_CLIENT_ID`, or the site address isn't in authorized origins |
 | "That didn't work" after choosing your account | Wrong `DATABASE_URL`; see **Logs** in Render |
 | Step 3 rejects the password | Neon requires a strong one; use the generator above |
