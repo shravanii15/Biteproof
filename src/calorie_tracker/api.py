@@ -87,7 +87,7 @@ class ItemIn(BaseModel):
 class MealIn(BaseModel):
     items: list[ItemIn] = Field(min_length=1, max_length=50)
     eaten_at: AwareDatetime | None = None
-    source: Literal["search", "menu"] = "search"
+    source: Literal["search", "menu", "photo"] = "search"
 
 
 class MenuPhoto(BaseModel):
@@ -220,22 +220,31 @@ def _grams(item: ItemIn):
 
 
 # the free AI allowance is shared by everyone; this resets when the server restarts
-SCANS_PER_DAY = 5
+SCANS_PER_DAY = 10
 _scans: dict[tuple, int] = {}
 
 
-@app.post("/api/menu")
-def scan_menu(photo: MenuPhoto, user: dict = Depends(auth.current_user)) -> dict:
+def _scan(photo: MenuPhoto, user: dict, prompt: str) -> dict:
     key = (user["user_id"], time.strftime("%Y-%m-%d", time.gmtime()))
     if _scans.get(key, 0) >= SCANS_PER_DAY:
-        raise HTTPException(429, f"You've used your {SCANS_PER_DAY} menu scans for today")
+        raise HTTPException(429, f"You've used your {SCANS_PER_DAY} photo scans for today")
     _scans[key] = _scans.get(key, 0) + 1
     try:
-        dishes = menu.analyze(warehouse().index, (photo.mime_type, photo.data))
+        dishes = menu.analyze(warehouse().index, (photo.mime_type, photo.data), prompt)
     except gemini.AIUnavailable as error:
         _scans[key] -= 1
         raise HTTPException(503, str(error)) from None
     return {"dishes": dishes, "scans_left": SCANS_PER_DAY - _scans[key]}
+
+
+@app.post("/api/menu")
+def scan_menu(photo: MenuPhoto, user: dict = Depends(auth.current_user)) -> dict:
+    return _scan(photo, user, menu.READ_PROMPT)
+
+
+@app.post("/api/plate")
+def scan_plate(photo: MenuPhoto, user: dict = Depends(auth.current_user)) -> dict:
+    return _scan(photo, user, menu.PLATE_PROMPT)
 
 
 def _confidence(grams: float, low: float, high: float) -> str:
@@ -251,7 +260,7 @@ def log_meal(body: MealIn, user: dict = Depends(auth.current_user)) -> dict[str,
         meal_id = con.execute(
             """insert into meals (user_id, eaten_at, source)
                values (%s, coalesce(%s, now()), %s) returning meal_id""",
-            [user["user_id"], body.eaten_at, body.source],
+            [user["user_id"], body.eaten_at, "recipe" if body.source == "photo" else body.source],
         ).fetchone()["meal_id"]
         for item, (grams, low, high) in converted:
             con.execute(

@@ -5,8 +5,8 @@ Proof for every bite: a grounded calorie tracker.
 A calorie and nutrition tracker for home-cooked and mixed dishes, where every
 number comes from USDA FoodData Central rather than a language model's guess.
 
-**Status:** live at https://biteproof.onrender.com with sign-in, food search, meal logging
-and Menu X-Ray (not yet evaluated for accuracy). Typed-sentence logging and Ask My Week are not built. See [PLAN.md](PLAN.md).
+**Status:** live at https://biteproof.onrender.com with sign-in, food search, meal logging,
+plate photos and Menu X-Ray (photo estimates not yet evaluated for accuracy). Typed-sentence logging and Ask My Week are not built. See [PLAN.md](PLAN.md).
 
 ## Setup
 

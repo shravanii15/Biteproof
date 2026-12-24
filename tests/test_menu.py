@@ -34,6 +34,7 @@ def test_numbers_come_from_usda_not_the_model(monkeypatch, index):
     assert dish["typical"]["kcal"] == pytest.approx(butter.kcal * 0.10)
     assert dish["low"]["kcal"] < dish["typical"]["kcal"] < dish["high"]["kcal"]
     assert dish["items"][0]["food_id"] == butter.food_id
+    assert dish["items"][0]["per_100g"]["kcal"] == butter.kcal
     assert dish["missing"] == ["unobtainium"]
     assert dish["confidence"] == "low"
 

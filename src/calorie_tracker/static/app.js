@@ -1,5 +1,13 @@
 const app = document.getElementById("app");
 const nav = document.getElementById("nav");
+const THEMES = { dark: ["🌙 Dark", "#0b0b12"], light: ["☀️ Light", "#fbf8ff"], chaos: ["🦄 Chaos", "#ffe94d"] };
+function setTheme(name) {
+  const theme = THEMES[name] ? name : "dark";
+  document.documentElement.dataset.theme = theme;
+  document.querySelector('meta[name="theme-color"]').content = THEMES[theme][1];
+  localStorage.setItem("theme", theme);
+}
+setTheme(localStorage.getItem("theme"));
 let scan = null; // the last menu scan, kept while the app is open
 let goal = "protein";
 const sheet = document.getElementById("sheet");
@@ -225,6 +233,7 @@ async function showToday() {
         h("button", { className: "pill", ariaLabel: "Previous day", onclick: () => move(-1) }, "‹"), " ",
         h("button", { className: "pill", ariaLabel: "Next day", disabled: dayOffset === 0, onclick: () => move(1) }, "›"))),
     hero,
+    snapButton(),
     h("div", { className: "macros" }, [["protein_g", "💪"], ["carbs_g", "⚡"], ["fat_g", "🥑"]].map(([key, icon]) =>
       h("div", { className: `tile ${key}` }, h("span", {}, icon), h("b", {}, `${Math.round(total(key))}g`), h("small", {}, LABELS[key])))),
     h("h2", {}, "Quick add"),
@@ -338,6 +347,87 @@ async function logDish(dish, button) {
   toast("Logged ✅");
 }
 
+function snapButton() {
+  const input = h("input", { type: "file", accept: "image/*", hidden: true });
+  input.onchange = () => input.files[0] && scanPlate(input.files[0]);
+  return h("div", {}, input,
+    h("button", { className: "cta snap", onclick: () => input.click() }, "📸 Snap my plate"));
+}
+
+async function scanPlate(file) {
+  tab = "add";
+  markTab();
+  const screen = h("div", {}, h("div", { className: "card scanning" }, h("span", { className: "big" }, "🍽️"),
+    h("p", {}, "Figuring out what's on your plate…"), h("p", { className: "dim" }, "About 15 seconds")));
+  app.replaceChildren(h("h1", {}, "Your ", h("span", { className: "grad" }, "plate")), screen);
+  let plateScan;
+  try {
+    plateScan = await api("/api/plate", { method: "POST", body: { mime_type: "image/jpeg", data: await shrink(file) } });
+  } catch {
+    screen.replaceChildren(h("p", { className: "dim" }, "Couldn't read that photo."), snapButton());
+    return;
+  }
+  if (!screen.isConnected) return; // the user moved on
+  const dish = plateScan.dishes[0];
+  if (!dish || !dish.items.length) {
+    screen.replaceChildren(h("p", { className: "dim" }, "I couldn't spot food there. Try from above, in good light."), snapButton());
+    return;
+  }
+  reviewPlate(screen, dish);
+}
+
+// The AI's amounts are a starting point: the user fixes them before logging.
+function reviewPlate(screen, dish) {
+  let items = dish.items.map((i) => ({ ...i, edited: false }));
+  const total = h("div", { className: "hero-card" });
+  const list = h("div");
+  const log = h("button", { className: "cta" }, "Log it");
+  const sum = (key, field = "grams") => items.reduce((s, i) => s + (i.per_100g[key] * (i.edited ? i.grams : i[field])) / 100, 0);
+  const update = () => {
+    total.replaceChildren(h("span", {}, dish.name),
+      h("div", { className: "total" }, h("b", {}, String(Math.round(sum("kcal")))), h("span", {}, "kcal")),
+      h("p", {}, `likely ${Math.round(sum("kcal", "grams_low"))}–${Math.round(sum("kcal", "grams_high"))} kcal · ${Math.round(sum("protein_g"))} g protein`));
+    log.disabled = !items.some((i) => i.grams > 0);
+  };
+  const draw = () => {
+    list.replaceChildren(...items.map((item) => {
+      const grams = h("input", { className: "grams", type: "number", inputMode: "decimal", min: "0", max: "5000", value: Math.round(item.grams), ariaLabel: `Grams of ${item.name}` });
+      grams.oninput = () => {
+        item.grams = Math.min(Math.max(Number(grams.value) || 0, 0), 5000);
+        item.edited = true;
+        update();
+      };
+      return h("div", { className: "card food" }, h("span", { className: "face" }, emojiFor(item.name)),
+        h("span", { className: "grow" }, item.name, h("div", { className: "dim" }, `USDA #${item.food_id}`)),
+        grams, h("span", { className: "dim" }, "g"),
+        h("button", { ariaLabel: `Remove ${item.name}`, onclick: () => { items = items.filter((i) => i !== item); draw(); update(); } }, "✕"));
+    }));
+  };
+  log.onclick = async () => {
+    log.disabled = true;
+    const body = items.filter((i) => i.grams > 0).map((i) => ({
+      food_id: i.food_id, amount: i.grams, unit: "g", match_score: i.match_score,
+      grams_low: i.edited ? i.grams : i.grams_low, grams_high: i.edited ? i.grams : i.grams_high,
+    }));
+    try {
+      await api("/api/meals", { method: "POST", body: { items: body, source: "photo" } });
+    } catch {
+      log.disabled = false;
+      return;
+    }
+    dayOffset = 0;
+    toast("Logged ✅");
+    show("today");
+  };
+  screen.replaceChildren(total,
+    h("p", { className: "dim note" }, `Check the amounts, then log. ❓ ${dish.uncertainty}`),
+    list,
+    dish.missing.length ? h("p", { className: "dim note" }, `Not counted (no USDA match): ${dish.missing.join(", ")}. Add it with search.`) : "",
+    log);
+  draw();
+  update();
+}
+
 function mealCard(meal) {
   const remove = async () => {
     if (!confirm("Delete this meal?")) return;
@@ -375,7 +465,7 @@ function showAdd(initial = "") {
       if (query && !foods.length) results.replaceChildren(h("p", { className: "dim" }, "No match. Try a simpler word."));
     }, 250);
   };
-  app.replaceChildren(h("h1", {}, "Add ", h("span", { className: "grad" }, "food")), tray, input, quickAdd(), results);
+  app.replaceChildren(h("h1", {}, "Add ", h("span", { className: "grad" }, "food")), snapButton(), tray, input, quickAdd(), results);
   drawTray(tray);
   if (initial) {
     input.value = initial;
@@ -478,6 +568,9 @@ function showMe() {
   };
   app.replaceChildren(
     h("h1", {}, `yo, ${userName}`),
+    h("h2", {}, "Pick your vibe"),
+    h("div", { className: "chips" }, Object.entries(THEMES).map(([name, [label]]) =>
+      h("button", { className: document.documentElement.dataset.theme === name ? "pill on" : "pill", onclick: () => { setTheme(name); showMe(); } }, label))),
     h("h2", {}, "Your data"),
     h("div", { className: "card" }, h("p", {}, "Your meals are private to your account. ", h("a", { href: "/privacy.html", className: "link" }, "Privacy policy")),
       h("p", { className: "dim" }, "Nutrition data: USDA FoodData Central. This app gives estimates, not medical advice.")),
