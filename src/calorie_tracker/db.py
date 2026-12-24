@@ -36,6 +36,34 @@ def connect(user_id: str | None = None):
         yield con
 
 
+def diagnose() -> str:
+    """Why the database is unusable, in words that never include the settings."""
+    url = os.environ.get("DATABASE_URL", "")
+    if not url:
+        return "DATABASE_URL is not set"
+    if not url.startswith(("postgresql://", "postgres://")):
+        return "DATABASE_URL must start with postgresql:// (no quotes, spaces or name in front)"
+    if url != url.strip() or any(c.isspace() for c in url):
+        return "DATABASE_URL contains spaces or line breaks"
+    try:
+        with psycopg.connect(url, connect_timeout=10) as con:
+            user = con.execute("select current_user").fetchone()[0]
+            if user != "calorie_app":
+                return "DATABASE_URL must use the calorie_app user"
+            con.execute("select 1 from sessions limit 1")
+    except psycopg.ProgrammingError:
+        return "DATABASE_URL is not a valid connection string"
+    except psycopg.errors.UndefinedTable:
+        return "the tables are missing"
+    except psycopg.OperationalError as error:
+        if "password authentication failed" in str(error):
+            return "the database rejected the password"
+        return "cannot reach the database server"
+    except psycopg.Error as error:
+        return f"database error {error.sqlstate}"
+    return "ok"
+
+
 def main() -> None:
     init_schema(os.environ["DATABASE_ADMIN_URL"], os.environ["APP_DB_PASSWORD"])
     print("Schema is ready")

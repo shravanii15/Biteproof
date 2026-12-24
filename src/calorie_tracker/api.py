@@ -107,6 +107,14 @@ def health() -> Health:
     return Health()
 
 
+@app.get("/health/db")
+def database_health(response: Response) -> dict[str, str]:
+    problem = db.diagnose()
+    if problem != "ok":
+        response.status_code = 503
+    return {"database": problem}
+
+
 @app.get("/api/config")
 def config() -> Config:
     return Config(google_client_id=os.environ.get("GOOGLE_CLIENT_ID"))
