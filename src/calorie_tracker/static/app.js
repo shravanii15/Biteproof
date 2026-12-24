@@ -1,6 +1,6 @@
 const app = document.getElementById("app");
 const nav = document.getElementById("nav");
-const THEMES = { dark: ["🌙 Dark", "#0b0b12"], light: ["☀️ Light", "#fbf8ff"], chaos: ["🦄 Chaos", "#ffe94d"] };
+const THEMES = { dark: ["🌌 Aurora", "#0a0a14"], light: ["🍑 Peach", "#fff1e8"], chaos: ["🦄 Chaos", "#ff7ac8"] };
 function setTheme(name) {
   const theme = THEMES[name] ? name : "dark";
   document.documentElement.dataset.theme = theme;
@@ -128,13 +128,22 @@ async function showLogin() {
   const button = h("div");
   app.replaceChildren(
     h("section", { className: "login" },
-      h("div", { className: "floaties", ariaHidden: "true" }, ["🍜", "🥑", "🍕", "🍓", "🌮"].map((e) => h("span", {}, e))),
-      h("p", { className: "brand" }, "Biteproof"),
-      h("h1", {}, "eat.", h("br"), "log.", h("br"), h("span", { className: "grad" }, "no guessing.")),
-      h("p", { className: "dim" }, "Calories and macros from real USDA food data, not made-up AI numbers. Free."),
+      h("div", { className: "row" }, h("p", { className: "brand" }, "Biteproof"), h("span", { className: "tag" }, "free forever")),
+      h("h1", {}, "eat it.", h("br"), "snap it.", h("br"), h("span", { className: "grad" }, "prove it.")),
+      h("p", { className: "lead" }, "Your daily calorie number, and every bite counted against it using real USDA food data."),
+      h("div", { className: "demo", ariaHidden: "true" },
+        h("span", { className: "sticker one" }, "🥑"), h("span", { className: "sticker two" }, "🍜"), h("span", { className: "sticker three" }, "🌮"),
+        h("div", { className: "card" },
+          h("div", { className: "row" }, h("strong", {}, "🍛 Chicken biryani"), h("span", { className: "tag" }, "example")),
+          h("div", { className: "total" }, h("b", {}, "520"), h("span", {}, "kcal")),
+          h("div", { className: "progress" }, h("i")),
+          h("div", { className: "row" }, h("span", { className: "dim" }, "1,310 left today"), h("span", { className: "proof" }, "✓ proof")))),
+      h("div", { className: "ticker", ariaHidden: "true" }, h("span", {}, "biryani ✦ ramen ✦ tacos ✦ dosa ✦ sushi ✦ pasta ✦ pho ✦ burgers ✦ ".repeat(2))),
+      h("ul", { className: "perks" }, [["🎯", "A daily number made for your body"], ["📸", "Snap a plate or a whole menu"], ["🔍", "Tap any number to see where it came from"]]
+        .map(([icon, text]) => h("li", {}, h("span", { className: "face" }, icon), text))),
       button,
       installButton(),
-      h("p", { className: "dim" }, "We store your first name and your meals. Delete everything any time. ",
+      h("p", { className: "dim" }, "We store your first name, meals and recipes, plus body details if you take the quiz. Delete everything any time. ",
         h("a", { href: "/privacy.html", className: "link" }, "Privacy policy")),
     ),
   );
@@ -157,10 +166,153 @@ async function showLogin() {
   document.head.append(script);
 }
 
-function start(name) {
+async function start(name) {
   userName = name;
+  const saved = await api("/api/profile").catch(() => null);
+  if (saved && !saved.profile && !localStorage.getItem("quizSkipped")) return quiz();
+  home();
+}
+
+function home() {
   nav.hidden = false;
+  dayOffset = 0;
   show("today");
+}
+
+// One question per screen; the answers make the daily number the app is built around.
+function quiz(profile = null) {
+  nav.hidden = true;
+  let imperial = (localStorage.getItem("units") || (navigator.language === "en-US" ? "imperial" : "metric")) === "imperial";
+  const answers = { ...profile };
+  let step = 0;
+
+  const skip = () => {
+    localStorage.setItem("quizSkipped", "1");
+    home();
+  };
+  const screen = (title, hint, ...content) => {
+    const bar = h("i");
+    bar.style.width = `${(step / steps.length) * 100}%`;
+    app.replaceChildren(h("section", { className: "quiz" },
+      h("div", { className: "row" },
+        h("button", { className: "pill", ariaLabel: "Back", disabled: step === 0, onclick: () => { step -= 1; steps[step](); } }, "‹"),
+        h("div", { className: "progress grow" }, bar),
+        h("button", { className: "dim", onclick: skip }, "skip")),
+      h("h1", {}, title), h("p", { className: "dim" }, hint), ...content));
+    scrollTo(0, 0);
+  };
+  const next = () => {
+    step += 1;
+    if (step < steps.length) steps[step]();
+    else reveal();
+  };
+  const pickOne = (key, title, hint, options) => () => screen(title, hint,
+    h("div", { className: "choices" }, options.map(([value, icon, label, detail]) =>
+      h("button", { className: answers[key] === value ? "choice on" : "choice", onclick: () => { answers[key] = value; next(); } },
+        h("span", { className: "face" }, icon), h("span", {}, h("strong", {}, label), h("small", {}, detail))))));
+
+  const bigNumber = (value, min, max, label) => h("label", { className: "bignum" },
+    h("input", { type: "number", inputMode: "decimal", step: "any", min, max, required: true, value: value ?? "" }),
+    h("span", {}, label));
+  const askNumbers = (title, hint, fields, save, extra = []) => {
+    const form = h("form", {}, ...extra, h("div", { className: "pair" }, fields), h("button", { className: "cta", type: "submit" }, "Next →"));
+    form.onsubmit = (event) => {
+      event.preventDefault();
+      save(...fields.map((f) => Number(f.querySelector("input").value)));
+    };
+    screen(title, hint, form);
+    fields[0].querySelector("input").focus();
+  };
+  const units = (redraw) => h("div", { className: "chips" }, ["imperial", "metric"].map((unit) =>
+    h("button", { type: "button", className: (unit === "imperial") === imperial ? "pill on" : "pill",
+      onclick: () => { imperial = unit === "imperial"; localStorage.setItem("units", unit); redraw(); } },
+      unit === "imperial" ? "ft / lb" : "cm / kg")));
+
+  const notForYou = (message) => screen("All good 💛", message,
+    h("button", { className: "cta", onclick: skip }, "Continue without a target"));
+
+  const askAge = () => askNumbers(`Hey ${userName}, how old are you?`, "Age changes how much energy your body uses.",
+    [bigNumber(answers.age, 1, 100, "years")], (age) => {
+      if (age < 18) return notForYou("Calorie targets here are for adults. Growing bodies need a doctor's advice, but you can still log food.");
+      answers.age = Math.round(age);
+      next();
+    });
+
+  const askHeight = () => {
+    const inches = answers.height_cm ? Math.round(answers.height_cm / 2.54) : null;
+    const fields = imperial
+      ? [bigNumber(inches && Math.floor(inches / 12), 3, 7, "feet"), bigNumber(inches === null ? null : inches % 12, 0, 11, "inches")]
+      : [bigNumber(answers.height_cm && Math.round(answers.height_cm), 120, 230, "cm")];
+    askNumbers("How tall are you?", "📏 A rough number is fine.", fields, (a, b) => {
+      answers.height_cm = imperial ? (a * 12 + b) * 2.54 : a;
+      next();
+    }, [units(askHeight)]);
+  };
+
+  const askWeight = () => askNumbers("And your weight?", "⚖️ Only you can see this. No judging, ever.",
+    [bigNumber(answers.weight_kg && Math.round(answers.weight_kg * (imperial ? 2.20462 : 1)),
+      imperial ? 78 : 35, imperial ? 660 : 300, imperial ? "lb" : "kg")],
+    (weight) => {
+      answers.weight_kg = imperial ? weight / 2.20462 : weight;
+      next();
+    }, [units(askWeight)]);
+
+  const steps = [
+    pickOne("goal", "What's the vibe?", "You can change this whenever you like.", [
+      ["lose", "🪶", "Lean out slowly", "A gentle calorie gap"],
+      ["maintain", "⚖️", "Stay as I am", "Eat what you use"],
+      ["gain", "💪", "Build up", "A little extra, more protein"]]),
+    pickOne("sex", "Which body formula?", "The energy equation differs by sex.", [
+      ["female", "♀️", "Female", "Uses the female equation"],
+      ["male", "♂️", "Male", "Uses the male equation"],
+      ["pregnant", "🤰", "Pregnant or breastfeeding", "Needs differ a lot"]]),
+    askAge, askHeight, askWeight,
+    pickOne("activity", "How much do you move?", "Be honest, the couch counts 🛋️", [
+      ["sedentary", "🛋️", "Mostly sitting", "Little exercise"],
+      ["light", "🚶", "Lightly active", "Exercise 1–3 days a week"],
+      ["moderate", "🏃", "Pretty active", "Exercise 3–5 days a week"],
+      ["active", "🔥", "Very active", "Exercise 6–7 days a week"]]),
+  ];
+  // the pregnancy answer ends the quiz instead of producing a number
+  const sexStep = steps[1];
+  steps[1] = () => {
+    sexStep();
+    app.querySelector(".choice:last-child").onclick = () => notForYou("Please ask your doctor or midwife for your target. You can still log everything you eat.");
+  };
+
+  async function reveal() {
+    const { goal: aim, sex, age, height_cm, weight_kg, activity } = answers;
+    let result;
+    try {
+      result = await api("/api/profile", { method: "PUT", body: { goal: aim, sex, age, height_cm, weight_kg, activity } });
+    } catch {
+      step = 0;
+      return steps[0]();
+    }
+    const { targets } = result;
+    const number = h("b");
+    screen("Your daily number ✨", "Everything you log now counts against this.",
+      h("div", { className: "hero-card reveal" },
+        h("div", { className: "total" }, number), h("p", {}, "kcal a day"),
+        h("p", {}, `💪 ${targets.protein_g} g protein · ⚡ ${targets.carbs_g} g carbs · 🥑 ${targets.fat_g} g fat`)),
+      h("p", { className: "dim note" }, `${targets.note} An estimate for healthy adults, not medical advice. If you have a health condition or a history of disordered eating, talk to a professional first.`),
+      h("button", { className: "cta", onclick: () => { localStorage.removeItem("quizSkipped"); home(); celebrate(); } }, "Let's eat 🍽️"));
+    countUp(number, targets.kcal);
+  }
+
+  steps[0]();
+}
+
+function celebrate() {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const bits = ["✨", "🍓", "🥑", "🍕", "💖", "⭐"];
+  for (let n = 0; n < 18; n += 1) {
+    const bit = h("span", { className: "confetti", ariaHidden: "true" }, bits[n % bits.length]);
+    bit.style.left = `${Math.random() * 100}vw`;
+    bit.style.animationDelay = `${Math.random() * 0.25}s`;
+    document.body.append(bit);
+    setTimeout(() => bit.remove(), 1700);
+  }
 }
 
 function markTab() {
@@ -221,23 +373,20 @@ async function showToday() {
     part.style.background = COLORS[key];
     return part;
   }));
-  // progress towards the daily target, if the user has set one
-  let progress = null;
+  const eaten = Math.round(total("kcal"));
+  const left = targets ? targets.kcal - eaten : 0;
+  let middle = [h("div", { className: "total" }, number, h("span", {}, "kcal eaten")), split];
   if (targets) {
-    const left = targets.kcal - Math.round(total("kcal"));
-    const bar = h("i");
-    bar.style.width = `${Math.min((total("kcal") / targets.kcal) * 100, 100)}%`;
-    progress = h("div", {},
-      h("div", { className: "progress" }, bar),
-      h("div", { className: "row" }, h("span", {}, left >= 0 ? `${left} kcal left` : `${-left} kcal over`), h("span", {}, `goal ${targets.kcal}`)),
-      h("p", {}, `Fibre ${Math.round(total("fiber_g"))} of ${targets.fiber_g} g`));
+    const ring = h("div", { className: "ring" }, h("div", {}, number, h("span", {}, left >= 0 ? "kcal left" : "kcal past goal")));
+    ring.style.setProperty("--done", `${Math.min(eaten / targets.kcal, 1) * 100}%`);
+    middle = [ring, h("div", { className: "row" }, h("span", {}, `🍽️ ${eaten} eaten`), h("span", {}, `🎯 ${targets.kcal} goal`)),
+      h("div", { className: "row" }, h("span", {}, `🥦 ${Math.round(total("fiber_g"))} of ${targets.fiber_g} g fibre`))];
   }
   const hero = h("section", { className: "hero-card" },
-    h("div", { className: "row" }, h("span", {}, "you've eaten"),
+    h("div", { className: "row" }, h("span", {}, targets ? "your day" : "you've eaten"),
       h("span", { className: "streak" }, streak ? `🔥 ${streak >= 7 ? "7+" : streak}-day streak` : "start a streak 🔥")),
-    h("div", { className: "total" }, number, h("span", {}, "kcal")),
-    progress || split,
-    h("p", {}, items.length ? `${items.length} thing${items.length > 1 ? "s" : ""} logged. Every number from USDA.` : "Empty plate. Let's fix that 👇"));
+    middle,
+    h("p", {}, items.length ? "Every number comes from USDA data." : "Empty plate. Let's fix that 👇"));
 
   app.replaceChildren(
     h("header", { className: "row" },
@@ -246,7 +395,7 @@ async function showToday() {
         h("button", { className: "pill", ariaLabel: "Previous day", onclick: () => move(-1) }, "‹"), " ",
         h("button", { className: "pill", ariaLabel: "Next day", disabled: dayOffset === 0, onclick: () => move(1) }, "›"))),
     hero,
-    targets ? "" : h("button", { className: "card setup", onclick: () => show("me") }, "🎯 Set your daily calorie target →"),
+    targets ? "" : h("button", { className: "card setup", onclick: () => quiz() }, "🎯 Take the 30-second quiz to get your daily number →"),
     snapButton(),
     h("div", { className: "macros" }, [["protein_g", "💪"], ["carbs_g", "⚡"], ["fat_g", "🥑"]].map(([key, icon]) =>
       h("div", { className: `tile ${key}` }, h("span", {}, icon), h("b", {}, `${Math.round(total(key))}g`),
@@ -259,11 +408,11 @@ async function showToday() {
     installButton() || "",
     h("h2", {}, "Last 7 days"),
     weekChart(week, start),
-    h("h2", {}, "Your plates"),
+    h("h2", {}, "Your meals"),
     ...(meals.length ? meals.map(mealCard)
       : [h("div", { className: "card dim" }, "Nothing here yet. Tap ＋ and feed the tracker 🍜")]),
   );
-  countUp(number, Math.round(total("kcal")));
+  countUp(number, targets ? Math.abs(left) : eaten);
 }
 
 function weekChart(meals, lastDay) {
@@ -373,7 +522,7 @@ function drawDishes(results) {
     advice.replaceChildren();
     if (goal === "day") {
       if (!left) {
-        advice.replaceChildren(h("button", { className: "card setup", onclick: () => show("me") }, "Set your daily target to get a suggestion →"));
+        advice.replaceChildren(h("button", { className: "card setup", onclick: () => quiz() }, "Take the quiz to get a suggestion →"));
       } else {
         const fits = estimated.filter((d) => d.typical.kcal <= left.kcal);
         ordered = [...fits, ...estimated.filter((d) => !fits.includes(d)).sort(GOALS.light.sort)];
@@ -426,12 +575,13 @@ async function logDish(dish, button) {
     grams_low: i.grams_low, grams_high: i.grams_high,
   })).filter((i) => i.amount > 0);
   try {
-    await api("/api/meals", { method: "POST", body: { items, source: "menu" } });
+    await api("/api/meals", { method: "POST", body: { items, source: "menu", name: dish.name.slice(0, 80) } });
   } catch {
     button.disabled = false;
     return;
   }
   toast("Logged ✅");
+  celebrate();
 }
 
 function snapButton() {
@@ -469,12 +619,14 @@ function reviewPlate(screen, dish) {
   const total = h("div", { className: "hero-card" });
   const list = h("div");
   const log = h("button", { className: "cta" }, "Log it");
+  const budget = budgetLine();
   const sum = (key, field = "grams") => items.reduce((s, i) => s + (i.per_100g[key] * (i.edited ? i.grams : i[field])) / 100, 0);
   const update = () => {
     total.replaceChildren(h("span", {}, dish.name),
       h("div", { className: "total" }, h("b", {}, String(Math.round(sum("kcal")))), h("span", {}, "kcal")),
       h("p", {}, `likely ${Math.round(sum("kcal", "grams_low"))}–${Math.round(sum("kcal", "grams_high"))} kcal · ${Math.round(sum("protein_g"))} g protein`));
     log.disabled = !items.some((i) => i.grams > 0);
+    budget.show(sum("kcal"));
   };
   const draw = () => {
     list.replaceChildren(...items.map((item) => {
@@ -497,7 +649,7 @@ function reviewPlate(screen, dish) {
       grams_low: i.edited ? i.grams : i.grams_low, grams_high: i.edited ? i.grams : i.grams_high,
     }));
     try {
-      await api("/api/meals", { method: "POST", body: { items: body, source: "photo" } });
+      await api("/api/meals", { method: "POST", body: { items: body, source: "photo", name: dish.name.slice(0, 80) } });
     } catch {
       log.disabled = false;
       return;
@@ -505,6 +657,7 @@ function reviewPlate(screen, dish) {
     dayOffset = 0;
     toast("Logged ✅");
     show("today");
+    celebrate();
   };
   // one question about what a photo can't show; the answer adds a USDA item
   let extra = null;
@@ -528,9 +681,15 @@ function reviewPlate(screen, dish) {
     h("p", { className: "dim note" }, `Check the amounts, then log. ❓ ${dish.uncertainty}`),
     list,
     dish.missing.length ? h("p", { className: "dim note" }, `Not counted (no USDA match): ${dish.missing.join(", ")}. Add it with search.`) : "",
-    log);
+    budget, log);
   draw();
   update();
+}
+
+// for meals saved without a name: the biggest ingredients, in short
+function mealTitle(items) {
+  const names = [...new Set([...items].sort((a, b) => b.kcal - a.kcal).map((i) => i.name.split(",")[0]))];
+  return names.slice(0, 2).join(" + ") + (names.length > 2 ? ` + ${names.length - 2} more` : "");
 }
 
 function mealCard(meal) {
@@ -539,16 +698,35 @@ function mealCard(meal) {
     await api(`/api/meals/${meal.meal_id}`, { method: "DELETE" });
     showToday();
   };
+  const sum = (key) => Math.round(meal.items.reduce((s, i) => s + i[key], 0));
+  const title = meal.name || mealTitle(meal.items);
+  const time = new Date(meal.eaten_at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
   return h("article", { className: "card meal" },
-    h("div", { className: "row" },
-      h("strong", {}, new Date(meal.eaten_at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })),
-      h("button", { className: "dim", ariaLabel: "Delete meal", onclick: remove }, "🗑️")),
-    h("ul", {}, meal.items.map((i) =>
-      h("li", {},
-        h("div", { className: "row" }, h("span", {}, `${emojiFor(i.name)} ${i.name}`), h("span", { className: "kcal" }, `${Math.round(i.kcal)} kcal`)),
-        h("div", { className: "dim" }, `${i.unit === "g" ? "" : `${i.amount} × ${friendly(i.unit)} · `}${Math.round(i.grams)} g · USDA #${i.food_id} `, proofButton(i.food_id, i.grams), " ",
-          i.confidence !== "high" && h("span", { className: "tag" }, `${Math.round(i.grams_low)}–${Math.round(i.grams_high)} g`))))),
-  );
+    h("details", {},
+      h("summary", {}, h("div", { className: "row" },
+        h("span", { className: "face" }, emojiFor(title)),
+        h("span", { className: "grow" }, h("strong", {}, title), h("div", { className: "dim" }, `${time} · ${sum("protein_g")} g protein`)),
+        h("span", { className: "kcal" }, `${sum("kcal")} kcal`))),
+      h("ul", {}, meal.items.map((i) =>
+        h("li", {},
+          h("div", { className: "row" }, h("span", {}, i.name), h("span", { className: "kcal" }, `${Math.round(i.kcal)}`)),
+          h("div", { className: "dim" }, `${i.unit === "g" ? "" : `${i.amount} × ${friendly(i.unit)} · `}${Math.round(i.grams)} g `, proofButton(i.food_id, i.grams), " ",
+            i.confidence !== "high" && h("span", { className: "tag" }, `${Math.round(i.grams_low)}–${Math.round(i.grams_high)} g`))))),
+      h("button", { className: "dim", onclick: remove }, "🗑️ Delete meal")));
+}
+
+// "after this you'll have N left", filled in once today's numbers arrive
+function budgetLine(kcal) {
+  const line = h("p", { className: "budget" });
+  line.show = (value) => {
+    leftToday().then((left) => {
+      if (!left) return;
+      const after = left.kcal - Math.round(value);
+      line.textContent = after >= 0 ? `🎯 After this: ${after} kcal left today` : `🎯 This takes you ${-after} kcal past today's goal`;
+    }).catch(() => {});
+  };
+  if (kcal !== undefined) line.show(kcal);
+  return line;
 }
 
 function showAdd(initial = "") {
@@ -584,11 +762,13 @@ function showAdd(initial = "") {
 
 function drawTray(tray) {
   if (!plate.length) return tray.replaceChildren();
+  const name = h("input", { className: "search", maxLength: 80, placeholder: "name this meal (optional)", ariaLabel: "Meal name" });
+  const kcal = plate.reduce((s, i) => s + i.kcal, 0);
   const log = async (event) => {
     event.target.disabled = true;
     const items = plate.map(({ food_id, amount, unit, match_score }) => ({ food_id, amount, unit, match_score }));
     try {
-      await api("/api/meals", { method: "POST", body: { items } });
+      await api("/api/meals", { method: "POST", body: { items, name: name.value.trim() || null } });
     } catch {
       event.target.disabled = false;
       return;
@@ -597,6 +777,7 @@ function drawTray(tray) {
     dayOffset = 0;
     toast("Logged ✅");
     show("today");
+    celebrate();
   };
   tray.replaceChildren(
     h("div", { className: "card meal" },
@@ -604,7 +785,8 @@ function drawTray(tray) {
       h("ul", {}, plate.map((item, index) =>
         h("li", { className: "row" }, h("span", {}, `${item.amount} × ${friendly(item.label)} · ${item.name}`),
           h("button", { ariaLabel: `Remove ${item.name}`, onclick: () => { plate.splice(index, 1); drawTray(tray); } }, "✕")))),
-      h("button", { className: "cta", onclick: log }, `Log it · ${Math.round(plate.reduce((s, i) => s + i.kcal, 0))} kcal`),
+      budgetLine(kcal), name,
+      h("button", { className: "cta", onclick: log }, `Log it · ${Math.round(kcal)} kcal`),
       h("p", {}, h("button", { className: "pill", onclick: saveAsRecipe }, "💾 Save as a recipe"))),
   );
 }
@@ -704,75 +886,23 @@ async function openPortion(food, added) {
   sheet.showModal();
 }
 
-// Stored in metric; shown in whichever units the user prefers.
-function targetForm() {
-  const box = h("div", { className: "card form" }, "Loading…");
-  let imperial = (localStorage.getItem("units") || (navigator.language === "en-US" ? "imperial" : "metric")) === "imperial";
-
+function targetCard() {
+  const box = h("div", { className: "card" }, "Loading…");
   const draw = ({ profile, targets }) => {
-    const number = (label, value, min, max) => {
-      const input = h("input", { type: "number", inputMode: "decimal", step: "any", min, max, required: true, value: value ?? "" });
-      return [h("label", {}, label, input), input];
-    };
-    const choice = (label, options, value) => {
-      const select = h("select", { required: true }, h("option", { value: "", disabled: true }, "Choose"),
-        Object.entries(options).map(([key, text]) => h("option", { value: key }, text)));
-      select.value = value || "";
-      return [h("label", {}, label, select), select];
-    };
-    const inches = profile ? Math.round(profile.height_cm / 2.54) : null;
-    const [sexRow, sex] = choice("Sex (for the energy formula)", { female: "Female", male: "Male" }, profile?.sex);
-    const [ageRow, age] = number("Age (18+)", profile?.age, 18, 100);
-    const [feetRow, feet] = number("Height: feet", inches && Math.floor(inches / 12), 3, 7);
-    const [inchRow, inch] = number("inches", inches === null ? null : inches % 12, 0, 11);
-    const [cmRow, cm] = number("Height (cm)", profile && Math.round(profile.height_cm), 120, 230);
-    const [weightRow, weight] = number(imperial ? "Weight (lb)" : "Weight (kg)",
-      profile && Math.round(profile.weight_kg * (imperial ? 2.20462 : 1)), imperial ? 78 : 35, imperial ? 660 : 300);
-    const [activityRow, activity] = choice("How active are you?", { sedentary: "Mostly sitting", light: "Exercise 1–3 days a week", moderate: "Exercise 3–5 days a week", active: "Exercise 6–7 days a week" }, profile?.activity);
-    const [goalRow, goalPick] = choice("Goal", { maintain: "Stay where I am", lose: "Lose slowly", gain: "Gain slowly" }, profile?.goal);
-    const pregnant = h("input", { type: "checkbox" });
-
-    const form = h("form", {},
-      h("div", { className: "chips" }, ["imperial", "metric"].map((unit) =>
-        h("button", { type: "button", className: (unit === "imperial") === imperial ? "pill on" : "pill",
-          onclick: () => { imperial = unit === "imperial"; localStorage.setItem("units", unit); draw({ profile, targets }); } },
-          unit === "imperial" ? "ft / lb" : "cm / kg"))),
-      sexRow, ageRow,
-      imperial ? h("div", { className: "pair" }, feetRow, inchRow) : cmRow,
-      weightRow, activityRow, goalRow,
-      h("label", { className: "check" }, pregnant, "I'm pregnant or breastfeeding"),
-      h("button", { className: "cta", type: "submit" }, targets ? "Update my target" : "Get my target"));
-
-    form.onsubmit = async (event) => {
-      event.preventDefault();
-      if (pregnant.checked) return toast("Please ask your doctor or midwife for your target");
-      const body = {
-        sex: sex.value, age: Math.round(Number(age.value)), activity: activity.value, goal: goalPick.value,
-        height_cm: imperial ? (Number(feet.value) * 12 + Number(inch.value)) * 2.54 : Number(cm.value),
-        weight_kg: imperial ? Number(weight.value) / 2.20462 : Number(weight.value),
-      };
-      try {
-        draw(await api("/api/profile", { method: "PUT", body }));
-        toast("Target saved 🎯");
-      } catch {
-        /* api() already showed a message */
-      }
-    };
-
-    const remove = async () => {
-      await api("/api/profile", { method: "DELETE" });
-      draw({ profile: null, targets: null });
-    };
+    if (!targets) {
+      return box.replaceChildren(h("p", {}, "No daily number yet."), h("button", { className: "cta", onclick: () => quiz() }, "🎯 Take the quiz"));
+    }
     box.replaceChildren(
-      targets ? h("div", { className: "result" },
-        h("div", { className: "total" }, h("b", {}, String(targets.kcal)), h("span", {}, "kcal a day")),
-        h("p", {}, `💪 ${targets.protein_g} g protein · ⚡ ${targets.carbs_g} g carbs · 🥑 ${targets.fat_g} g fat · 🥦 ${targets.fiber_g} g fibre`),
-        h("p", { className: "dim" }, `Staying the same weight takes about ${targets.maintenance_kcal} kcal. ${targets.note}`)) : "",
-      form,
-      h("p", { className: "dim" }, "An estimate for healthy adults, not medical advice. If you have a health condition or a history of disordered eating, talk to a professional first."),
-      targets ? h("button", { className: "dim", onclick: remove }, "Delete my body details") : "");
+      h("div", { className: "total" }, h("b", {}, String(targets.kcal)), h("span", {}, "kcal a day")),
+      h("p", {}, `💪 ${targets.protein_g} g protein · ⚡ ${targets.carbs_g} g carbs · 🥑 ${targets.fat_g} g fat · 🥦 ${targets.fiber_g} g fibre`),
+      h("p", { className: "dim" }, `Staying the same weight takes about ${targets.maintenance_kcal} kcal. ${targets.note}`),
+      h("p", { className: "dim" }, "An estimate for healthy adults, not medical advice."),
+      h("button", { className: "cta", onclick: () => quiz(profile) }, "Retake the quiz"),
+      h("p", {}, h("button", { className: "dim", onclick: async () => {
+        await api("/api/profile", { method: "DELETE" });
+        draw({ profile: null, targets: null });
+      } }, "Delete my body details")));
   };
-
   api("/api/profile").then(draw).catch(() => (box.textContent = "Couldn't load your target."));
   return box;
 }
@@ -794,7 +924,7 @@ function showMe() {
   app.replaceChildren(
     h("h1", {}, `yo, ${userName}`),
     h("h2", {}, "Your daily target"),
-    targetForm(),
+    targetCard(),
     h("h2", {}, "Pick your vibe"),
     h("div", { className: "chips" }, Object.entries(THEMES).map(([name, [label]]) =>
       h("button", { className: document.documentElement.dataset.theme === name ? "pill on" : "pill", onclick: () => { setTheme(name); showMe(); } }, label))),
