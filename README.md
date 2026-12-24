@@ -30,6 +30,8 @@ uvicorn calorie_tracker.api:app
 
 Open http://localhost:8000.
 
+To put it online for free, follow [DEPLOY.md](DEPLOY.md).
+
 ## Data
 
 Nutrition data: U.S. Department of Agriculture, Agricultural Research Service,
