@@ -12,6 +12,49 @@ let dayOffset = 0;
 let tab = "today";
 let userName = "";
 
+// Installing to the home screen
+const installed = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+// other iPhone browsers and in-app views may not offer "Add to Home Screen"
+const isSafari = !/CriOS|FxiOS|EdgiOS|GSA\/|FBAN|FBAV|Instagram|Line\//.test(navigator.userAgent);
+let installPrompt = null; // Android and desktop Chrome hand us a real install dialog
+addEventListener("beforeinstallprompt", (event) => {
+  event.preventDefault();
+  installPrompt = event;
+});
+
+function installButton() {
+  if (installed()) return null;
+  return h("button", { className: "pill install", onclick: install }, "📲 Install Biteproof");
+}
+
+async function install() {
+  if (installPrompt) {
+    installPrompt.prompt();
+    installPrompt = null;
+    return;
+  }
+  const steps = !isIOS
+    ? ["Open your browser's ⋮ menu.", "Tap “Install app” or “Add to Home screen”."]
+    : isSafari
+      ? ["Tap the Share button (square with an arrow). You may need to tap ⋯ first.", "Scroll down. Tap “View More” if you see it.", "Tap “Add to Home Screen”, then “Add”."]
+      : ["Apps can only be added reliably from Safari.", "Copy the link below and paste it into Safari.", "There: Share → “Add to Home Screen”."];
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(location.origin);
+      toast("Link copied ✅");
+    } catch {
+      toast(location.host);
+    }
+  };
+  sheet.replaceChildren(
+    h("div", { className: "row" }, h("h2", {}, "Install Biteproof"), h("button", { ariaLabel: "Close", onclick: () => sheet.close() }, "✕")),
+    h("ol", { className: "steps" }, steps.map((step) => h("li", {}, step))),
+    isIOS && !isSafari ? h("button", { className: "cta", onclick: copy }, "Copy link") : null,
+  );
+  sheet.showModal();
+}
+
 // Builds elements with textContent, so food names and user names can't inject HTML.
 function h(tag, props = {}, ...children) {
   const el = Object.assign(document.createElement(tag), props);
@@ -61,6 +104,7 @@ async function showLogin() {
       h("h1", {}, "eat.", h("br"), "log.", h("br"), h("span", { className: "grad" }, "no guessing.")),
       h("p", { className: "dim" }, "Calories and macros from real USDA food data, not made-up AI numbers. Free."),
       button,
+      installButton(),
       h("p", { className: "dim" }, "We store your first name and your meals. Delete everything any time. ",
         h("a", { href: "/privacy.html", className: "link" }, "Privacy policy")),
     ),
@@ -145,6 +189,7 @@ async function showToday() {
       return h("div", { className: "card" }, h("b", {}, `${Math.round(total(key))}g`),
         h("span", { className: "dim" }, dot, LABELS[key]));
     })),
+    installButton(),
     h("button", { className: "banner", onclick: () => show("menu") },
       h("span", { className: "big" }, "📸"),
       h("span", {}, h("strong", {}, "Eating out?"), h("div", {}, "Scan the menu, see what's in every dish"))),
@@ -389,8 +434,7 @@ function showMe() {
     h("h2", {}, "Your data"),
     h("div", { className: "card" }, h("p", {}, "Your meals are private to your account. ", h("a", { href: "/privacy.html", className: "link" }, "Privacy policy")),
       h("p", { className: "dim" }, "Nutrition data: USDA FoodData Central. This app gives estimates, not medical advice.")),
-    h("h2", {}, "Put it on your home screen"),
-    h("div", { className: "card dim" }, "iPhone: Share → Add to Home Screen. Android: ⋮ → Add to Home screen."),
+    installButton(),
     h("h2", {}, "Account"),
     h("button", { className: "cta", onclick: signOut }, "Sign out"),
     h("p", {}, h("button", { className: "dim", onclick: erase }, "Delete my account and data")),

@@ -66,6 +66,9 @@ dialog > p { margin: 12px 0; text-align: center; }
 .login { min-height: 80dvh; display: flex; flex-direction: column; justify-content: center; gap: 22px; }
 .login h1 { font-size: 3.4rem; }
 .link { color: var(--sky); }
+.install { display: block; width: 100%; margin-top: 16px; border-color: var(--lime); font-weight: 700; }
+.steps { padding-left: 22px; margin: 12px 0 18px; line-height: 1.5; }
+.steps li { margin-bottom: 10px; }
 .big { font-size: 2.2rem; }
 .banner { width: 100%; display: flex; gap: 14px; align-items: center; text-align: left; margin-top: 18px; padding: 18px; border-radius: 24px; color: #111; background: linear-gradient(110deg, var(--pink), var(--violet) 55%, var(--sky)); }
 .banner div { font-size: .85rem; }
