@@ -51,7 +51,8 @@ products, so the app must say so before sending anything.
 
 - [ ] 1. Audit, plan, skeleton, CI (CI not yet run on GitHub)
 - [x] 2. USDA ingestion, dbt models and tests, unit conversion
-- [ ] 3. Agent with four tools, text meal logging, core test set
+- [ ] 3. Search, sign-in, logging and web app (done); AI text logging, recipes
+  and core test set (to do)
 - [ ] 4. Core evaluation: LLM-only vs keyword baseline vs grounded
 - [ ] 5. Menu X-Ray and its evaluation
 - [ ] 6. Ask My Week, guardrails and 50-question evaluation

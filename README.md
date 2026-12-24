@@ -3,7 +3,7 @@
 A calorie and nutrition tracker for home-cooked and mixed dishes, where every
 number comes from USDA FoodData Central rather than a language model's guess.
 
-**Status:** USDA data warehouse and unit conversion work. Meal logging is not built yet. See [PLAN.md](PLAN.md).
+**Status:** sign-in, food search and meal logging work locally. The AI features are not built yet. See [PLAN.md](PLAN.md).
 
 ## Setup
 
@@ -14,8 +14,21 @@ pip install -e ".[dev]"
 pytest
 python -m calorie_tracker.ingest   # about 13 MB of USDA downloads
 dbt build --project-dir dbt --profiles-dir dbt
-uvicorn calorie_tracker.api:app --reload
 ```
+
+To run the app, create a free Google OAuth client ID (Google Cloud Console >
+APIs & Services > Credentials > OAuth client ID > Web application) and add
+`http://localhost:8000` to its authorized JavaScript origins. Then copy
+`.env.example` to `.env`, fill in the client ID, and run:
+
+```bash
+docker compose up -d db
+set -a; source .env; set +a       # load the settings into this shell
+python -m calorie_tracker.db      # creates tables and the app role
+uvicorn calorie_tracker.api:app
+```
+
+Open http://localhost:8000.
 
 ## Data
 
