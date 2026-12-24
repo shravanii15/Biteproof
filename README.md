@@ -3,7 +3,7 @@
 A calorie and nutrition tracker for home-cooked and mixed dishes, where every
 number comes from USDA FoodData Central rather than a language model's guess.
 
-**Status:** project skeleton. Meal logging is not built yet. See [PLAN.md](PLAN.md).
+**Status:** USDA data warehouse and unit conversion work. Meal logging is not built yet. See [PLAN.md](PLAN.md).
 
 ## Setup
 
@@ -12,9 +12,16 @@ python -m venv .venv
 source .venv/Scripts/activate   # Windows Git Bash; use .venv/bin/activate elsewhere
 pip install -e ".[dev]"
 pytest
+python -m calorie_tracker.ingest   # about 13 MB of USDA downloads
 dbt build --project-dir dbt --profiles-dir dbt
 uvicorn calorie_tracker.api:app --reload
 ```
+
+## Data
+
+Nutrition data: U.S. Department of Agriculture, Agricultural Research Service,
+[FoodData Central](https://fdc.nal.usda.gov/) (public domain). `tests/fixtures`
+holds a small sample of it.
 
 ## Attribution
 

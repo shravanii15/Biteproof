@@ -38,7 +38,7 @@
 ## Milestones
 
 - [ ] 1. Audit, plan, skeleton, CI (CI not yet run on GitHub)
-- [ ] 2. USDA ingestion, dbt models and tests, unit conversion
+- [x] 2. USDA ingestion, dbt models and tests, unit conversion
 - [ ] 3. Agent with four tools, text meal logging, core test set
 - [ ] 4. Core evaluation: LLM-only vs keyword baseline vs grounded
 - [ ] 5. Menu X-Ray and its evaluation
@@ -52,3 +52,8 @@
 - Published recipe labels are often calculated estimates; list this as a limitation.
 - Fix the held-out split before any prompt tuning.
 - Start collecting recipes in week 1.
+
+## Carried into step 3
+
+- Some foods have no household portions, so `search_food` should prefer ones that do.
+- Portions with unit `other` keep their description for the agent to choose from.
