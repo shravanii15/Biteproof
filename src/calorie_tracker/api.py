@@ -12,11 +12,12 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import AwareDatetime, BaseModel, Field
 
 from calorie_tracker import auth, db
-from calorie_tracker.portions import MASS_GRAMS, VOLUME_ML, convert_portion
+from calorie_tracker.portions import convert_portion
 from calorie_tracker.search import FoodIndex
 
 MACROS = ("kcal", "protein_g", "carbs_g", "fat_g", "fiber_g")
 STATIC = Path(__file__).with_name("static")
+PREFERRED = ("default", "medium", "each", "slice", "tbsp", "cup", "serving", "piece", "large", "small")
 
 app = FastAPI(title="Grounded calorie tracker")
 
@@ -164,12 +165,13 @@ def food_portions(food_id: int, user: dict = Depends(auth.current_user)) -> list
             "select unit, description, grams from portions where food_id = ? order by portion_id",
             [food_id],
         ).fetchall()
-    # `unit` is what to send back when logging; "other" portions are sent by their description
-    portions = [
-        Portion(unit=description if unit == "other" else unit, label=description, grams=grams)
-        for unit, description, grams in rows
-    ]
-    return portions + [Portion(unit="g", label="grams", grams=1)]
+    # the most everyday portion comes first, because the app pre-selects it
+    rows.sort(key=lambda r: PREFERRED.index(r[0]) if r[0] in PREFERRED else len(PREFERRED))
+    # `unit` is what to send back when logging: the exact portion the user picked
+    portions: dict[str, Portion] = {}
+    for _, description, grams in rows:
+        portions.setdefault(description, Portion(unit=description, label=description, grams=grams))
+    return [*portions.values(), Portion(unit="g", label="grams", grams=1)]
 
 
 def _convert(item: ItemIn):
@@ -177,15 +179,16 @@ def _convert(item: ItemIn):
     if item.food_id not in store.index.foods:
         raise HTTPException(422, f"Unknown food {item.food_id}")
     with store.lock:
+        # an exact USDA portion beats a generic unit such as "slice"
+        row = store.con.execute(
+            """select grams from portions where food_id = ? and description = ?
+               order by portion_id limit 1""",
+            [item.food_id, item.unit],
+        ).fetchone()
+        if row:
+            grams = item.amount * row[0]
+            return grams, grams, grams
         result = convert_portion(store.con, item.food_id, item.amount, item.unit)
-        if result is None and item.unit not in MASS_GRAMS | VOLUME_ML:
-            row = store.con.execute(
-                "select grams from portions where food_id = ? and description = ? limit 1",
-                [item.food_id, item.unit],
-            ).fetchone()
-            if row:
-                grams = item.amount * row[0]
-                return grams, grams, grams
     if result is None:
         raise HTTPException(422, f"Cannot convert '{item.unit}' for food {item.food_id}")
     return result.grams, result.low, result.high

@@ -13,14 +13,16 @@ from calorie_tracker import api, auth, db
 
 ADMIN_URL = os.environ.get("TEST_DATABASE_ADMIN_URL")
 pytestmark = pytest.mark.skipif(not ADMIN_URL, reason="TEST_DATABASE_ADMIN_URL is not set")
+# roles are shared by every database on a server, so reuse the local password
+APP_PASSWORD = os.environ.get("APP_DB_PASSWORD", "local-dev-only")
 RANGE = {"start": "2026-01-01T00:00:00Z", "end": "2027-01-01T00:00:00Z"}
 
 
 @pytest.fixture
 def client_for(warehouse_path, monkeypatch):
     parts = urlsplit(ADMIN_URL)
-    app_url = urlunsplit(parts._replace(netloc=f"calorie_app:test-only@{parts.hostname}:{parts.port}"))
-    db.init_schema(ADMIN_URL, "test-only")
+    app_url = urlunsplit(parts._replace(netloc=f"calorie_app:{APP_PASSWORD}@{parts.hostname}:{parts.port}"))
+    db.init_schema(ADMIN_URL, APP_PASSWORD)
     with psycopg.connect(ADMIN_URL) as con:
         con.execute("truncate users cascade")
     monkeypatch.setenv("DATABASE_URL", app_url)
@@ -57,6 +59,16 @@ def test_logged_meal_comes_back_with_usda_numbers(client_for):
     item = client.get("/api/meals", params=RANGE).json()[0]["items"][0]
     assert item["food_id"]
     assert item["kcal"] == pytest.approx(717 * item["grams"] / 100, rel=0.05)
+
+
+def test_saved_grams_match_the_portion_the_user_picked(client_for):
+    client = client_for("asha")
+    bread = client.get("/api/foods", params={"q": "bread whole wheat"}).json()[0]["food_id"]
+    for portion in client.get(f"/api/foods/{bread}/portions").json():
+        item = {"food_id": bread, "amount": 2, "unit": portion["unit"]}
+        assert client.post("/api/meals", json={"items": [item]}).status_code == 201
+        saved = client.get("/api/meals", params={**RANGE, "end": "2028-01-01T00:00:00Z"}).json()[0]["items"][0]
+        assert saved["grams"] == pytest.approx(2 * portion["grams"])
 
 
 def test_users_cannot_see_or_delete_each_others_meals(client_for):
