@@ -1,0 +1,14 @@
+# Postgres holds meal logs. USDA food data lives in DuckDB.
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: calorie
+      POSTGRES_PASSWORD: calorie   # local development only
+      POSTGRES_DB: calorie
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+volumes:
+  pgdata:
