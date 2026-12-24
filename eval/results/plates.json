@@ -1,0 +1,218 @@
+{
+ "summary": {
+  "dataset": "Nutrition5k rgb test split, random sample",
+  "seed": 7,
+  "model": "gemini-flash-lite-latest",
+  "dishes": 40,
+  "no_estimate": 0,
+  "mape": 32.7,
+  "within_10": 22.5,
+  "within_20": 32.5,
+  "median_pct_error": 30.6,
+  "mean_kcal_error": 117,
+  "mean_bias_kcal": -76,
+  "guess_the_average_mape": 63.0
+ },
+ "dishes": [
+  {
+   "dish": "dish_1558635618",
+   "actual": 220,
+   "estimated": 272
+  },
+  {
+   "dish": "dish_1567785778",
+   "actual": 304,
+   "estimated": 187
+  },
+  {
+   "dish": "dish_1561662190",
+   "actual": 117,
+   "estimated": 66
+  },
+  {
+   "dish": "dish_1565020895",
+   "actual": 348,
+   "estimated": 348
+  },
+  {
+   "dish": "dish_1562963289",
+   "actual": 350,
+   "estimated": 249
+  },
+  {
+   "dish": "dish_1562703408",
+   "actual": 311,
+   "estimated": 212
+  },
+  {
+   "dish": "dish_1565811061",
+   "actual": 380,
+   "estimated": 239
+  },
+  {
+   "dish": "dish_1563984242",
+   "actual": 402,
+   "estimated": 637
+  },
+  {
+   "dish": "dish_1558375667",
+   "actual": 688,
+   "estimated": 344
+  },
+  {
+   "dish": "dish_1559849537",
+   "actual": 550,
+   "estimated": 480
+  },
+  {
+   "dish": "dish_1565020867",
+   "actual": 256,
+   "estimated": 296
+  },
+  {
+   "dish": "dish_1565811000",
+   "actual": 343,
+   "estimated": 225
+  },
+  {
+   "dish": "dish_1564427406",
+   "actual": 305,
+   "estimated": 132
+  },
+  {
+   "dish": "dish_1565896701",
+   "actual": 294,
+   "estimated": 162
+  },
+  {
+   "dish": "dish_1563984296",
+   "actual": 436,
+   "estimated": 222
+  },
+  {
+   "dish": "dish_1558461792",
+   "actual": 331,
+   "estimated": 299
+  },
+  {
+   "dish": "dish_1566501594",
+   "actual": 508,
+   "estimated": 374
+  },
+  {
+   "dish": "dish_1558376874",
+   "actual": 335,
+   "estimated": 282
+  },
+  {
+   "dish": "dish_1558031394",
+   "actual": 237,
+   "estimated": 179
+  },
+  {
+   "dish": "dish_1558641164",
+   "actual": 80,
+   "estimated": 98
+  },
+  {
+   "dish": "dish_1565118782",
+   "actual": 558,
+   "estimated": 536
+  },
+  {
+   "dish": "dish_1560444931",
+   "actual": 113,
+   "estimated": 118
+  },
+  {
+   "dish": "dish_1561574479",
+   "actual": 364,
+   "estimated": 445
+  },
+  {
+   "dish": "dish_1558376734",
+   "actual": 207,
+   "estimated": 242
+  },
+  {
+   "dish": "dish_1563389548",
+   "actual": 439,
+   "estimated": 148
+  },
+  {
+   "dish": "dish_1563998323",
+   "actual": 635,
+   "estimated": 574
+  },
+  {
+   "dish": "dish_1566851704",
+   "actual": 461,
+   "estimated": 602
+  },
+  {
+   "dish": "dish_1559850283",
+   "actual": 272,
+   "estimated": 156
+  },
+  {
+   "dish": "dish_1560456348",
+   "actual": 210,
+   "estimated": 217
+  },
+  {
+   "dish": "dish_1562691000",
+   "actual": 327,
+   "estimated": 307
+  },
+  {
+   "dish": "dish_1561574394",
+   "actual": 62,
+   "estimated": 114
+  },
+  {
+   "dish": "dish_1565811091",
+   "actual": 504,
+   "estimated": 317
+  },
+  {
+   "dish": "dish_1565974409",
+   "actual": 689,
+   "estimated": 625
+  },
+  {
+   "dish": "dish_1563218408",
+   "actual": 245,
+   "estimated": 402
+  },
+  {
+   "dish": "dish_1566328805",
+   "actual": 928,
+   "estimated": 272
+  },
+  {
+   "dish": "dish_1565711453",
+   "actual": 198,
+   "estimated": 82
+  },
+  {
+   "dish": "dish_1561405411",
+   "actual": 332,
+   "estimated": 343
+  },
+  {
+   "dish": "dish_1562703447",
+   "actual": 384,
+   "estimated": 170
+  },
+  {
+   "dish": "dish_1558461607",
+   "actual": 88,
+   "estimated": 62
+  },
+  {
+   "dish": "dish_1565117429",
+   "actual": 391,
+   "estimated": 138
+  }
+ ]
+}

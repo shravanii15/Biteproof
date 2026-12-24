@@ -83,10 +83,29 @@ food warehouse built into the Docker image.
 **Stack:** Python 3.12, FastAPI, DuckDB, dbt, PostgreSQL (Neon), Gemini API, vanilla
 JavaScript PWA with no build step, Docker, Render, GitHub Actions.
 
+## Accuracy
+
+Plate-photo estimates were compared with weighed meals from
+[Nutrition5k](https://github.com/google-research-datasets/Nutrition5k) (Google Research,
+CC BY 4.0): a seeded random sample of 40 dishes from its test split.
+
+| Measure | Result |
+|---|---|
+| Mean absolute percentage error in calories | 32.7% |
+| Median | 30.6% |
+| Mean error | 117 kcal |
+| Within 20% of the weighed value | 13 of 40 |
+| Bias | 76 kcal under on average |
+| For comparison, always guessing the sample's average dish | 63.0% |
+
+This is a small sample of cafeteria plates, one overhead photo each, with no user corrections
+and the follow-up question left unanswered. Menu estimates have not been evaluated. To rerun:
+`python eval/run_plates.py <download folder>`; per-dish results are in
+[eval/results/plates.json](eval/results/plates.json).
+
 ## Limitations
 
-- **Accuracy has not been measured.** Error metrics are defined in `eval/`, but there is no
-  evaluation against weighed meals yet.
+- **Photo estimates are rough** (see Accuracy) and tend to run low, so check the weights.
 - USDA data is strongest for US foods. Home and restaurant recipes can differ a lot.
 - Typed-sentence logging and asking questions about your history are not built.
 - Photos are sent to Google's free AI tier, which may use them to improve its products.
