@@ -31,31 +31,18 @@ Open the repository's **Actions** tab and wait for the CI run to pass.
 
 ## 3. Create the tables (once, from your laptop)
 
-Make a strong password for the app's limited database user:
+In the project folder:
 
 ```bash
-.venv/Scripts/python -c "import secrets; print(secrets.token_urlsafe(24))"
+.venv/Scripts/python -m calorie_tracker.setup_neon
 ```
 
-Then, in Git Bash in the project folder:
+Paste the owner string when asked. The script creates the tables and saves a
+second string for the app's limited user (`calorie_app`) in `.env.neon`, which
+git ignores.
 
-```bash
-read -rsp "Neon owner string: " DATABASE_ADMIN_URL; echo
-read -rsp "New app password: " APP_DB_PASSWORD; echo
-export DATABASE_ADMIN_URL APP_DB_PASSWORD
-.venv/Scripts/python -m calorie_tracker.db     # should print: Schema is ready
-unset DATABASE_ADMIN_URL APP_DB_PASSWORD
-```
-
-Now write the **app string**: the owner string with the user name changed to
-`calorie_app` and the password changed to your new app password.
-
-```
-postgresql://calorie_app:APP_PASSWORD@ep-xxxx.ap-southeast-1.aws.neon.tech/neondb?sslmode=require
-```
-
-Give Render only this one. Using the owner string there would switch off the
-protection that keeps users' meals separate.
+Give Render only that second string. Using the owner string there would switch
+off the protection that keeps users' meals separate.
 
 ## 4. Create the Google sign-in ID
 
@@ -74,7 +61,7 @@ In [Google Cloud Console](https://console.cloud.google.com/):
 
 1. **New > Blueprint**, connect your GitHub repository. Render reads
    `render.yaml`.
-2. Fill in `GOOGLE_CLIENT_ID` (step 4) and `DATABASE_URL` (the app string).
+2. Fill in `GOOGLE_CLIENT_ID` (step 4) and `DATABASE_URL` (the value in `.env.neon`).
 3. Deploy. The first build downloads the USDA data and takes several minutes.
 4. Copy your site's address, such as `https://biteproof.onrender.com`.
 5. Back in Google Cloud, add that address to **Authorized JavaScript origins**
@@ -102,6 +89,6 @@ In [Google Cloud Console](https://console.cloud.google.com/):
 | Build stops at `checksum mismatch` or a download error | USDA changed or moved a file; update `DATASETS` in `ingest.py`, or keep a verified copy in `vendor/usda` |
 | Sign-in button missing, or "origin is not allowed" | Wrong `GOOGLE_CLIENT_ID`, or the site address isn't in authorized origins |
 | "That didn't work" after choosing your account | Wrong `DATABASE_URL`; see **Logs** in Render |
-| Step 3 rejects the password | Neon requires a strong one; use the generator above |
 
-After a change to `schema.sql`, repeat step 3 with the same app password.
+After a change to `schema.sql`, repeat step 3, then update `DATABASE_URL` in Render
+(each run sets a new app password).
