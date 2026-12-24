@@ -1,5 +1,6 @@
 """Ranked food search over the warehouse. No AI involved."""
 import re
+from bisect import bisect_left
 from dataclasses import dataclass
 
 import duckdb
@@ -52,13 +53,33 @@ class FoodIndex:
         self.foods = {row[0]: Food(*row) for row in rows}
         self._tokens = {food_id: tokens(food.name) for food_id, food in self.foods.items()}
         self._heads = {food_id: set(tokens(food.name.split(",")[0])) for food_id, food in self.foods.items()}
+        # word -> foods containing it, so a search only scores foods that can match
+        self._by_word: dict[str, set[int]] = {}
+        for food_id, words in self._tokens.items():
+            for word in words:
+                self._by_word.setdefault(word, set()).add(food_id)
+        self._words = sorted(self._by_word)
+
+    def _candidates(self, wanted: list[str]) -> set[int]:
+        found: set[int] = set()
+        for word in wanted:
+            if len(word) <= 2:
+                found |= self._by_word.get(word, set())
+                continue
+            # every indexed word starting with this one sits in one sorted run
+            at = bisect_left(self._words, word)
+            while at < len(self._words) and self._words[at].startswith(word):
+                found |= self._by_word[self._words[at]]
+                at += 1
+        return found
 
     def search(self, query: str, limit: int = 10) -> list[Match]:
         wanted = list(dict.fromkeys(tokens(query)))
         if not wanted:
             return []
         matches = []
-        for food_id, name in self._tokens.items():
+        for food_id in self._candidates(wanted):
+            name = self._tokens[food_id]
             # a query word counts if a name word starts with it
             hits = [w for w in wanted if any(n == w or (len(w) > 2 and n.startswith(w)) for n in name)]
             if not hits:

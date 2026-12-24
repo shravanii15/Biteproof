@@ -98,7 +98,17 @@ function toast(message) {
   toast.timer = setTimeout(() => el.classList.remove("show"), 2600);
 }
 
+// recent answers are reused, so switching tabs doesn't wait on the network
+const cache = new Map();
+let changes = 0; // answers fetched before a change are not kept
+
 async function api(path, { method = "GET", body } = {}) {
+  const reusable = method === "GET" && /^\/api\/(meals|profile|recipes|reminders)/.test(path);
+  const hit = reusable && cache.get(path);
+  if (hit && Date.now() - hit.at < 60_000) return structuredClone(hit.data);
+  const forget = () => { changes += 1; cache.clear(); };
+  if (method !== "GET") forget();
+  const before = changes;
   let response;
   try {
     response = await fetch(path, {
@@ -119,7 +129,10 @@ async function api(path, { method = "GET", body } = {}) {
     toast(detail || (response.status === 422 ? "Check the values you entered" : "That didn't work, try again"));
     throw new Error(`${response.status} ${path}`);
   }
-  return response.status === 204 ? null : response.json();
+  const data = response.status === 204 ? null : await response.json();
+  if (method !== "GET") forget();
+  else if (reusable && before === changes) cache.set(path, { at: Date.now(), data: structuredClone(data) });
+  return data;
 }
 
 async function showLogin() {
@@ -403,11 +416,11 @@ async function showToday() {
   const { start, end } = dayRange();
   const weekStart = new Date(start);
   weekStart.setDate(weekStart.getDate() - 6);
-  const week = await api(`/api/meals?start=${weekStart.toISOString()}&end=${end.toISOString()}`);
+  const [week, { targets }] = await Promise.all([
+    api(`/api/meals?start=${weekStart.toISOString()}&end=${end.toISOString()}`),
+    api("/api/profile").catch(() => ({ targets: null }))]);
   if (tab !== "today") return;
   const meals = week.filter((m) => new Date(m.eaten_at) >= start);
-  const { targets } = await api("/api/profile").catch(() => ({ targets: null }));
-  if (tab !== "today") return;
   const items = meals.flatMap((m) => m.items);
   const total = (key) => items.reduce((sum, i) => sum + i[key], 0);
 
@@ -563,9 +576,9 @@ function calendar(selected, targets, pick) {
 }
 
 // phone photos are large; shrink before uploading
-async function shrink(file) {
+async function shrink(file, longest = 1600) {
   const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+  const scale = Math.min(1, longest / Math.max(bitmap.width, bitmap.height));
   const canvas = h("canvas", { width: Math.round(bitmap.width * scale), height: Math.round(bitmap.height * scale) });
   canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   return canvas.toDataURL("image/jpeg", 0.85).split(",")[1];
@@ -724,12 +737,15 @@ function snapButton(label = "📸 Snap my plate") {
 async function scanPlate(file) {
   tab = "add";
   markTab();
+  const status = h("p", {}, "Looking at your plate…");
   const screen = h("div", {}, h("div", { className: "card scanning" }, h("span", { className: "big" }, "🍽️"),
-    h("p", {}, "Figuring out what's on your plate…"), h("p", { className: "dim" }, "About 15 seconds")));
+    status, h("p", { className: "dim" }, "Usually about 10 seconds")));
+  setTimeout(() => (status.textContent = "Matching each food to USDA data…"), 4000);
+  setTimeout(() => (status.textContent = "Adding it all up…"), 9000);
   app.replaceChildren(h("h1", {}, "Your ", h("span", { className: "grad" }, "plate")), screen);
   let plateScan;
   try {
-    plateScan = await api("/api/plate", { method: "POST", body: { mime_type: "image/jpeg", data: await shrink(file) } });
+    plateScan = await api("/api/plate", { method: "POST", body: { mime_type: "image/jpeg", data: await shrink(file, 1024) } });
   } catch {
     screen.replaceChildren(h("p", { className: "dim" }, "Couldn't read that photo."), snapButton());
     return;
@@ -1257,7 +1273,7 @@ function reminderCard() {
       draw();
     };
     box.replaceChildren(
-      intro(on ? "I'm awake! I stay quiet if you've already logged." : "Pick your meal times and I'll nudge you. Never about how much you ate."),
+      intro(on ? "I'm awake! I stay quiet if you logged in the 30 minutes before." : "Pick your meal times and I'll nudge you. Never about how much you ate."),
       ...rows.map((r) => r.row),
       h("button", { className: "cta", onclick: save }, on ? "Save times" : "Wake up Bitey"),
       on ? h("div", { className: "row" },

@@ -1,6 +1,7 @@
 import os
 import threading
 import time
+from contextlib import asynccontextmanager
 from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
@@ -22,7 +23,15 @@ MACROS = ("kcal", "protein_g", "carbs_g", "fat_g", "fiber_g")
 STATIC = Path(__file__).with_name("static")
 PREFERRED = ("default", "medium", "each", "slice", "tbsp", "cup", "serving", "piece", "large", "small")
 
-app = FastAPI(title="Biteproof")
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    stop_clock = reminders.start_clock()
+    yield
+    if stop_clock:
+        stop_clock.set()
+
+
+app = FastAPI(title="Biteproof", lifespan=lifespan)
 
 
 class Warehouse:

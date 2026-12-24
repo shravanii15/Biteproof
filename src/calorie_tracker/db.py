@@ -7,10 +7,12 @@ the rows of the user named in `app.user_id`, so a query that forgets its
 import os
 import re
 from contextlib import contextmanager
+from functools import lru_cache
 from pathlib import Path
 
 import psycopg
 from psycopg.rows import dict_row
+from psycopg_pool import ConnectionPool
 
 SCHEMA = Path(__file__).with_name("schema.sql")
 
@@ -35,10 +37,19 @@ def init_schema(admin_url: str, app_password: str) -> None:
         con.execute(SCHEMA.read_text(encoding="utf-8"))
 
 
+@lru_cache
+def _pool(url: str) -> ConnectionPool:
+    """Reuses connections: opening one to a hosted database takes longer than the query."""
+    return ConnectionPool(
+        url, min_size=0, max_size=5, max_idle=120, open=True,
+        kwargs={"row_factory": dict_row}, check=ConnectionPool.check_connection,
+    )
+
+
 @contextmanager
 def connect(user_id: str | None = None):
     """One transaction as the app role, optionally scoped to a user."""
-    with psycopg.connect(database_url(), row_factory=dict_row) as con:
+    with _pool(database_url()).connection() as con:
         if user_id is not None:
             con.execute("select set_config('app.user_id', %s, true)", [str(user_id)])
         yield con

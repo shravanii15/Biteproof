@@ -3,7 +3,7 @@
 Set TEST_DATABASE_ADMIN_URL to a disposable database; its meal data is wiped.
 """
 import os
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from urllib.parse import urlsplit, urlunsplit
 
 import psycopg
@@ -155,3 +155,10 @@ def test_reminders_send_once_and_stay_private(client_for, monkeypatch):
     assert run()["sent"] == 1
     assert run()["sent"] == 0
     assert len(sent) == 1
+    # saving the same time again stays quiet; a new time may ring again today
+    assert asha.put("/api/reminders", json=body).status_code == 204
+    assert run()["sent"] == 0
+    earlier = (datetime.now(timezone.utc) - timedelta(minutes=1)).strftime("%H:%M")
+    if earlier != clock and earlier < clock:
+        assert asha.put("/api/reminders", json={**body, "slots": {"lunch": earlier}}).status_code == 204
+        assert run()["sent"] == 1

@@ -13,7 +13,7 @@ dependencies = [
     "duckdb",
     "dbt-core",
     "dbt-duckdb",
-    "psycopg[binary]",
+    "psycopg[binary,pool]",
     "google-auth[requests]",
     "pywebpush",
     "tzdata",

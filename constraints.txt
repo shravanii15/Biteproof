@@ -55,6 +55,7 @@ pluggy==1.7.0
 propcache==0.5.4
 protobuf==6.33.6
 psycopg-binary==3.3.11
+psycopg-pool==3.3.4
 psycopg==3.3.11
 py-vapid==1.9.6
 pyasn1==0.6.5

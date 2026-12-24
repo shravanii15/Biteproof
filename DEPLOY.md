@@ -99,7 +99,8 @@ change and keeps the app's password, so Render needs no edits.
 
 Reminders need one secret of at least 32 characters, saved in two places under the name
 `REMINDER_SECRET`: the service's environment variables on Render, and the GitHub
-repository's Actions secrets. The `Reminders` workflow then calls the app every 15 minutes.
-That also keeps the free Render service awake, which uses up to 744 of its 750 free
-hours a month. GitHub may run the schedule late, and pauses it after 60 days without
-repository activity.
+repository's Actions secrets. The app checks for due reminders every 30 seconds while it is awake. A free Render service
+sleeps after 15 idle minutes, so add a free job at cron-job.org that opens
+`https://biteproof.onrender.com/health` every 10 minutes. Staying awake uses up to 744 of
+Render's 750 free hours a month. The `Reminders` GitHub workflow is only a backup, because
+GitHub often runs schedules late or not at all.

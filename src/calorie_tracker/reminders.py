@@ -1,13 +1,15 @@
 """Bitey: meal reminders sent as web push notifications.
 
-A scheduled GitHub workflow calls /api/reminders/run every 15 minutes. One secret,
-REMINDER_SECRET, both proves that call is ours and derives the push signing key.
+A background thread checks the schedule every 30 seconds while the server is awake.
+Something outside has to keep a free server awake (see DEPLOY.md). REMINDER_SECRET
+derives the push signing key and protects /api/reminders/run.
 """
 import base64
 import hashlib
 import hmac
 import json
 import os
+import threading
 from datetime import datetime, timedelta, timezone
 from typing import Literal
 from urllib.parse import urlsplit
@@ -27,7 +29,7 @@ router = APIRouter(prefix="/api/reminders")
 # a late scheduler run still delivers, but lunch is not announced at dinner
 LATE = timedelta(hours=2)
 # already logged around this meal, so there is nothing to remind about
-RECENT = timedelta(minutes=90)
+RECENT = timedelta(minutes=30)
 # only the browser makers' push services; the server must not call arbitrary URLs
 PUSH_HOSTS = ("fcm.googleapis.com", "push.services.mozilla.com", "push.apple.com", "notify.windows.com")
 # about logging, never about how much someone ate
@@ -163,16 +165,22 @@ def save(body: Settings, user: dict = Depends(auth.current_user)) -> None:
             """insert into push_subscriptions (user_id, endpoint, p256dh, auth, timezone, slots)
                values (%s, %s, %s, %s, %s, %s)
                on conflict (user_id, endpoint) do update set p256dh = excluded.p256dh,
-                   auth = excluded.auth, timezone = excluded.timezone, slots = excluded.slots""",
+                   auth = excluded.auth, timezone = excluded.timezone, slots = excluded.slots,
+                   -- a time the user has just changed may ring again today
+                   sent = coalesce((select jsonb_object_agg(key, value)
+                       from jsonb_each(push_subscriptions.sent)
+                       where push_subscriptions.slots ->> key = excluded.slots ->> key), '{}')""",
             [user["user_id"], body.subscription.endpoint, body.subscription.keys.p256dh,
              body.subscription.keys.auth, body.timezone, Jsonb(body.slots)],
         )
+    forget_schedule()
 
 
 @router.delete("", status_code=204)
 def stop(user: dict = Depends(auth.current_user)) -> None:
     with db.connect(user["user_id"]) as con:
         con.execute("delete from push_subscriptions where user_id = %s", [user["user_id"]])
+    forget_schedule()
 
 
 @router.post("/test")
@@ -195,25 +203,37 @@ def test_notification(user: dict = Depends(auth.current_user)) -> dict[str, int]
     return {"sent": sent}
 
 
-@router.post("/run")
-def run(x_reminder_key: str = Header(default="")) -> dict[str, int]:
-    secret = _secret()
-    if not secret or not hmac.compare_digest(x_reminder_key.encode(), secret.encode()):
-        raise HTTPException(401, "Not allowed")
-    now = datetime.now(timezone.utc)
+# the schedule is kept in memory so an idle minute never wakes the database
+_schedule: list[dict] | None = None
+
+
+def forget_schedule() -> None:
+    global _schedule
+    _schedule = None
+
+
+def _targets() -> list[dict]:
     with db.connect() as con:
-        rows = con.execute("select * from reminder_targets()").fetchall()
+        return con.execute("select * from reminder_targets()").fetchall()
+
+
+def send_due(now: datetime) -> dict[str, int]:
+    global _schedule
     counts = {"sent": 0, "failed": 0}
-    for row in rows:
+    if _schedule is None:
+        _schedule = _targets()
+    if not any(next(due(r["slots"], r["sent"], r["timezone"], now, None), None) for r in _schedule):
+        return counts
+    for row in _targets():  # fresh: who has logged, and what has already gone out
         for slot, today, wanted in due(row["slots"], row["sent"], row["timezone"], now, row["last_meal"]):
-            # marked first: a missed nudge is better than the same one every 15 minutes
+            # claimed first, so two runs can't both send and a failure isn't repeated
             with db.connect(row["user_id"]) as con:
-                con.execute(
+                claimed = con.execute(
                     """update push_subscriptions set sent = sent || %s
-                       where user_id = %s and endpoint = %s""",
-                    [Jsonb({slot: today}), row["user_id"], row["endpoint"]],
-                )
-            if not wanted:
+                       where user_id = %s and endpoint = %s and sent ->> %s is distinct from %s""",
+                    [Jsonb({slot: today}), row["user_id"], row["endpoint"], slot, today],
+                ).rowcount
+            if not claimed or not wanted:
                 continue
             line = LINES[slot][now.toordinal() % len(LINES[slot])]
             try:
@@ -221,6 +241,34 @@ def run(x_reminder_key: str = Header(default="")) -> dict[str, int]:
                     counts["sent"] += 1
                 else:
                     _forget(row["user_id"], row["endpoint"])
-            except Exception:  # noqa: BLE001 - one bad phone must not stop the rest
+            except Exception as error:  # noqa: BLE001 - one bad phone must not stop the rest
+                print(f"Reminder failed: {type(error).__name__}")
                 counts["failed"] += 1
+    forget_schedule()  # `sent` has changed
     return counts
+
+
+def start_clock() -> threading.Event | None:
+    """Check for due reminders in the background. Set the returned event to stop."""
+    if not (_secret() and db.database_url()):
+        return None
+    stop_clock = threading.Event()
+
+    def tick() -> None:
+        while not stop_clock.wait(30):
+            try:
+                send_due(datetime.now(timezone.utc))
+            except Exception as error:  # noqa: BLE001 - try again on the next tick
+                print(f"Reminder check failed: {type(error).__name__}")
+
+    threading.Thread(target=tick, daemon=True, name="reminders").start()
+    return stop_clock
+
+
+@router.post("/run")
+def run(x_reminder_key: str = Header(default="")) -> dict[str, int]:
+    secret = _secret()
+    if not secret or not hmac.compare_digest(x_reminder_key.encode(), secret.encode()):
+        raise HTTPException(401, "Not allowed")
+    forget_schedule()
+    return send_due(datetime.now(timezone.utc))
