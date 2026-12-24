@@ -12,6 +12,26 @@ let dayOffset = 0;
 let tab = "today";
 let userName = "";
 
+// first match wins, so specific words come before general ones
+const EMOJI = [["egg","🍳"],["pizza","🍕"],["burger","🍔"],["fries","🍟"],["salad","🥗"],["lettuce","🥬"],["avocado","🥑"],["banana","🍌"],["apple","🍎"],["berr","🍓"],["rice","🍚"],["bread","🍞"],["brioche","🍞"],["pasta","🍝"],["noodle","🍜"],["chicken","🍗"],["beef","🥩"],["pork","🥓"],["fish","🐟"],["salmon","🐟"],["shrimp","🍤"],["cheese","🧀"],["butter","🧈"],["milk","🥛"],["yogurt","🥛"],["coffee","☕"],["tea","🍵"],["tomato","🍅"],["potato","🥔"],["paneer","🧀"],["dal","🍲"],["soup","🍲"],["cake","🍰"],["cookie","🍪"],["chocolate","🍫"],["oil","🫒"],["sauce","🥫"],["dressing","🥫"]];
+const emojiFor = (name) => (EMOJI.find(([word]) => name.toLowerCase().includes(word)) || [0, "🍽️"])[1];
+const QUICK = ["egg", "banana", "coffee", "rice", "chicken breast", "bread", "milk", "apple"];
+
+const quickAdd = () => h("div", { className: "quick" }, QUICK.map((food) =>
+  h("button", { className: "pill", onclick: () => { tab = "add"; markTab(); showAdd(food); } }, `${emojiFor(food)} ${food}`)));
+
+// counts up to the total; skipped for people who turn animations off
+function countUp(el, target) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches || !target) return (el.textContent = String(target));
+  const began = performance.now();
+  const tick = (now) => {
+    const t = Math.min((now - began) / 600, 1);
+    el.textContent = String(Math.round(target * (1 - (1 - t) ** 3)));
+    if (t < 1) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
 // Installing to the home screen
 const installed = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -100,6 +120,7 @@ async function showLogin() {
   const button = h("div");
   app.replaceChildren(
     h("section", { className: "login" },
+      h("div", { className: "floaties", ariaHidden: "true" }, ["🍜", "🥑", "🍕", "🍓", "🌮"].map((e) => h("span", {}, e))),
       h("p", { className: "brand" }, "Biteproof"),
       h("h1", {}, "eat.", h("br"), "log.", h("br"), h("span", { className: "grad" }, "no guessing.")),
       h("p", { className: "dim" }, "Calories and macros from real USDA food data, not made-up AI numbers. Free."),
@@ -134,9 +155,13 @@ function start(name) {
   show("today");
 }
 
+function markTab() {
+  for (const b of nav.children) b.toggleAttribute("aria-current", b.dataset.tab === tab);
+}
+
 function show(next) {
   tab = next;
-  for (const b of nav.children) b.toggleAttribute("aria-current", b.dataset.tab === tab);
+  markTab();
   ({ today: showToday, add: showAdd, menu: showMenu, me: showMe })[tab]();
 }
 
@@ -159,46 +184,62 @@ async function showToday() {
   const items = meals.flatMap((m) => m.items);
   const total = (key) => items.reduce((sum, i) => sum + i[key], 0);
 
-  // the ring shows where the calories came from (4 / 4 / 9 kcal per gram)
-  const energy = [total("protein_g") * 4, total("carbs_g") * 4, total("fat_g") * 9];
-  const all = energy[0] + energy[1] + energy[2];
-  let at = 0;
-  const stops = Object.values(COLORS).map((color, i) => {
-    const from = at;
-    at += all ? (energy[i] / all) * 100 : 0;
-    return `${color} ${from}% ${at}%`;
-  });
-  const ring = h("div", { className: "ring" },
-    h("div", {}, h("b", {}, String(Math.round(total("kcal")))), h("div", { className: "dim" }, "kcal")));
-  ring.style.background = all ? `conic-gradient(${stops.join(",")})` : "var(--card)";
+  // share of calories from each macro (4 / 4 / 9 kcal per gram)
+  const energy = { protein_g: total("protein_g") * 4, carbs_g: total("carbs_g") * 4, fat_g: total("fat_g") * 9 };
+  const all = energy.protein_g + energy.carbs_g + energy.fat_g;
 
+  // days in a row with something logged, ending on the day shown (or the day before)
+  const logged = new Set(week.map((m) => new Date(m.eaten_at).toDateString()));
+  let streak = 0;
+  const cursor = new Date(start);
+  if (!logged.has(cursor.toDateString())) cursor.setDate(cursor.getDate() - 1);
+  while (logged.has(cursor.toDateString())) {
+    streak += 1;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+
+  const hour = new Date().getHours();
+  const [hello, wave] = hour < 5 ? ["up late", "🌙"] : hour < 12 ? ["good morning", "🌤️"] : hour < 18 ? ["good afternoon", "😎"] : ["good evening", "✨"];
   const title = dayOffset === 0 ? "Today" : dayOffset === -1 ? "Yesterday"
     : start.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
   const move = (step) => { dayOffset += step; showToday(); };
 
+  const number = h("b");
+  const split = h("div", { className: "split" }, Object.keys(energy).map((key) => {
+    const part = h("i");
+    part.style.width = `${all ? (energy[key] / all) * 100 : 0}%`;
+    part.style.background = COLORS[key];
+    return part;
+  }));
+  const hero = h("section", { className: "hero-card" },
+    h("div", { className: "row" }, h("span", {}, "you've eaten"),
+      h("span", { className: "streak" }, streak ? `🔥 ${streak >= 7 ? "7+" : streak}-day streak` : "start a streak 🔥")),
+    h("div", { className: "total" }, number, h("span", {}, "kcal")),
+    split,
+    h("p", {}, items.length ? `${items.length} thing${items.length > 1 ? "s" : ""} logged. Every number from USDA.` : "Empty plate. Let's fix that 👇"));
+
   app.replaceChildren(
     h("header", { className: "row" },
-      h("div", {}, h("div", { className: "dim" }, `hey ${userName} 👋`), h("h1", {}, title)),
+      h("div", {}, h("div", { className: "dim" }, `${hello} ${userName} ${wave}`), h("h1", {}, title)),
       h("div", {},
         h("button", { className: "pill", ariaLabel: "Previous day", onclick: () => move(-1) }, "‹"), " ",
         h("button", { className: "pill", ariaLabel: "Next day", disabled: dayOffset === 0, onclick: () => move(1) }, "›"))),
-    h("div", { className: "hero" }, ring),
-    h("div", { className: "macros" }, Object.keys(COLORS).map((key) => {
-      const dot = h("span", { className: "dot" });
-      dot.style.background = COLORS[key];
-      return h("div", { className: "card" }, h("b", {}, `${Math.round(total(key))}g`),
-        h("span", { className: "dim" }, dot, LABELS[key]));
-    })),
-    installButton(),
+    hero,
+    h("div", { className: "macros" }, [["protein_g", "💪"], ["carbs_g", "⚡"], ["fat_g", "🥑"]].map(([key, icon]) =>
+      h("div", { className: `tile ${key}` }, h("span", {}, icon), h("b", {}, `${Math.round(total(key))}g`), h("small", {}, LABELS[key])))),
+    h("h2", {}, "Quick add"),
+    quickAdd(),
     h("button", { className: "banner", onclick: () => show("menu") },
       h("span", { className: "big" }, "📸"),
       h("span", {}, h("strong", {}, "Eating out?"), h("div", {}, "Scan the menu, see what's in every dish"))),
+    installButton() || "",
     h("h2", {}, "Last 7 days"),
     weekChart(week, start),
     h("h2", {}, "Your plates"),
-    meals.length ? h("div", {}, meals.map(mealCard))
-      : h("div", { className: "card dim" }, "Nothing here yet. Tap ＋ and feed the tracker 🍜"),
+    ...(meals.length ? meals.map(mealCard)
+      : [h("div", { className: "card dim" }, "Nothing here yet. Tap ＋ and feed the tracker 🍜")]),
   );
+  countUp(number, Math.round(total("kcal")));
 }
 
 function weekChart(meals, lastDay) {
@@ -309,13 +350,13 @@ function mealCard(meal) {
       h("button", { className: "dim", ariaLabel: "Delete meal", onclick: remove }, "🗑️")),
     h("ul", {}, meal.items.map((i) =>
       h("li", {},
-        h("div", { className: "row" }, h("span", {}, i.name), h("span", { className: "kcal" }, `${Math.round(i.kcal)} kcal`)),
+        h("div", { className: "row" }, h("span", {}, `${emojiFor(i.name)} ${i.name}`), h("span", { className: "kcal" }, `${Math.round(i.kcal)} kcal`)),
         h("div", { className: "dim" }, `${i.unit === "g" ? "" : `${i.amount} × ${friendly(i.unit)} · `}${Math.round(i.grams)} g · USDA #${i.food_id} `,
           i.confidence !== "high" && h("span", { className: "tag" }, `${Math.round(i.grams_low)}–${Math.round(i.grams_high)} g`))))),
   );
 }
 
-function showAdd() {
+function showAdd(initial = "") {
   const results = h("div");
   const tray = h("div");
   const input = h("input", { className: "search", type: "search", placeholder: "what did you eat? 🍳", ariaLabel: "Search foods", maxLength: 100 });
@@ -328,14 +369,20 @@ function showAdd() {
       if (query !== input.value.trim()) return; // an older, slower answer
       results.replaceChildren(...foods.map((food) =>
         h("button", { className: "card food", onclick: () => openPortion(food, () => drawTray(tray)) },
-          h("span", {}, food.name, h("div", { className: "dim" }, `USDA #${food.food_id} · per 100 g`)),
+          h("span", { className: "face" }, emojiFor(food.name)),
+          h("span", { className: "grow" }, food.name, h("div", { className: "dim" }, `USDA #${food.food_id} · per 100 g`)),
           h("span", { className: "kcal" }, `${Math.round(food.kcal)} kcal`))));
       if (query && !foods.length) results.replaceChildren(h("p", { className: "dim" }, "No match. Try a simpler word."));
     }, 250);
   };
-  app.replaceChildren(h("h1", {}, "Add ", h("span", { className: "grad" }, "food")), tray, input, results);
+  app.replaceChildren(h("h1", {}, "Add ", h("span", { className: "grad" }, "food")), tray, input, quickAdd(), results);
   drawTray(tray);
-  input.focus();
+  if (initial) {
+    input.value = initial;
+    input.oninput();
+  } else {
+    input.focus();
+  }
 }
 
 function drawTray(tray) {
