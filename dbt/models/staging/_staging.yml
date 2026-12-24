@@ -1,0 +1,26 @@
+version: 2
+models:
+  - name: stg_foods
+    columns:
+      - name: food_id
+        data_tests: [not_null, unique]
+      - name: name
+        data_tests: [not_null]
+      - name: data_type
+        data_tests: [not_null]
+  - name: stg_food_nutrients
+    columns:
+      - name: food_id
+        data_tests: [not_null]
+      - name: nutrient
+        data_tests: [not_null]
+      - name: amount_per_100g
+        data_tests: [not_null]
+  - name: stg_portions
+    columns:
+      - name: portion_id
+        data_tests: [not_null, unique]
+      - name: food_id
+        data_tests: [not_null]
+      - name: gram_weight
+        data_tests: [not_null]

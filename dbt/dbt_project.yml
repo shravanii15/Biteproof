@@ -3,3 +3,9 @@ version: "0.1.0"
 profile: calorie_tracker
 model-paths: ["models"]
 seed-paths: ["seeds"]
+models:
+  calorie_tracker:
+    staging:
+      +materialized: view
+    marts:
+      +materialized: table

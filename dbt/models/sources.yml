@@ -1,0 +1,11 @@
+version: 2
+sources:
+  - name: raw
+    description: USDA CSVs as downloaded, all text, tagged with their dataset.
+    tables:
+      - name: food
+      - name: food_nutrient
+      - name: food_portion
+      - name: measure_unit
+      - name: food_category
+      - name: wweia_food_category

@@ -7,8 +7,21 @@ tablespoons,tbsp
 tsp,tsp
 teaspoon,tsp
 teaspoons,tsp
+fl oz,fl_oz
+milliliter,ml
+ml,ml
+oz,oz
+lb,lb
 piece,piece
 pieces,piece
 slice,slice
 slices,slice
+small,small
 medium,medium
+large,large
+each,each
+egg,each
+fruit,each
+fillet,fillet
+serving,serving
+quantity not specified,default

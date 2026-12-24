@@ -1,0 +1,45 @@
+version: 2
+models:
+  - name: foods
+    columns:
+      - name: food_id
+        data_tests: [not_null, unique]
+      - name: name
+        data_tests: [not_null, unique]
+  - name: nutrients_per_100g
+    columns:
+      - name: food_id
+        data_tests: [not_null, unique, {relationships: {arguments: {to: ref('foods'), field: food_id}}}]
+      - name: kcal
+        data_tests:
+          - within:
+              arguments: {low: 0, high: 910}
+      - name: protein_g
+        data_tests:
+          - within:
+              arguments: {low: 0, high: 100.5}
+      - name: carbs_g
+        data_tests:
+          - within:
+              arguments: {low: 0, high: 100.5}
+      - name: fat_g
+        data_tests:
+          - within:
+              arguments: {low: 0, high: 100.5}
+      - name: fiber_g
+        data_tests:
+          - within:
+              arguments: {low: 0, high: 100.5}
+  - name: portions
+    columns:
+      - name: portion_id
+        data_tests: [not_null, unique]
+      - name: food_id
+        data_tests: [not_null, {relationships: {arguments: {to: ref('foods'), field: food_id}}}]
+      - name: unit
+        data_tests: [not_null]
+      - name: grams
+        data_tests:
+          - not_null
+          - within:
+              arguments: {low: 0.001, high: 10000}
