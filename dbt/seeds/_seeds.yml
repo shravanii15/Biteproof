@@ -1,0 +1,9 @@
+version: 2
+seeds:
+  - name: unit_aliases
+    description: Maps the ways people write a household unit to one canonical unit.
+    columns:
+      - name: alias
+        data_tests: [not_null, unique]
+      - name: unit
+        data_tests: [not_null]

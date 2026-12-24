@@ -1,0 +1,5 @@
+name: calorie_tracker
+version: "0.1.0"
+profile: calorie_tracker
+model-paths: ["models"]
+seed-paths: ["seeds"]
