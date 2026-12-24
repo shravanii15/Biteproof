@@ -303,16 +303,20 @@ input, select, textarea { font-size: max(16px, 1em); }
 .tourcard { position: fixed; left: 50%; transform: translateX(-50%); width: min(440px, calc(100% - 28px)); background: var(--sheet); display: grid; gap: 8px; }
 .tourcard h2 { margin: 0; justify-self: start; }
 
-/* moving between screens: the whole page sweeps in, then its pieces settle */
-html { overflow-x: clip; }
-#app.from-right { animation: from-right .45s cubic-bezier(.22,.9,.24,1); }
-#app.from-left { animation: from-left .45s cubic-bezier(.22,.9,.24,1); }
-@keyframes from-right { from { opacity: .2; transform: translateX(100%); } }
-@keyframes from-left { from { opacity: .2; transform: translateX(-100%); } }
-#app:is(.from-right, .from-left) > * { animation: rise .45s ease backwards; }
-#app:is(.from-right, .from-left) > :nth-child(2) { animation-delay: .07s; }
-#app:is(.from-right, .from-left) > :nth-child(3) { animation-delay: .14s; }
-#app:is(.from-right, .from-left) > :nth-child(n+4) { animation-delay: .2s; }
+/* moving between screens */
+.burst { position: fixed; inset: 0; z-index: 8; pointer-events: none; display: grid; place-items: center; background: linear-gradient(135deg, var(--lime), var(--sky) 40%, var(--violet) 70%, var(--pink)); animation: burst .72s cubic-bezier(.65,0,.25,1) both; }
+.burst span { font-size: 5.5rem; animation: pop .72s cubic-bezier(.3,1.8,.5,1) both; filter: drop-shadow(0 12px 24px rgba(0,0,0,.35)); }
+@keyframes burst {
+  0% { clip-path: circle(0 at var(--x) var(--y)); }
+  42%, 56% { clip-path: circle(150% at var(--x) var(--y)); opacity: 1; }
+  100% { clip-path: circle(0 at 50% 0); opacity: .9; }
+}
+@keyframes pop { 0%, 18% { transform: scale(0) rotate(-40deg); } 52% { transform: scale(1.15) rotate(6deg); } 75% { transform: scale(1) rotate(0); } 100% { transform: scale(.3); opacity: 0; } }
+#app.entering > * { animation: land .5s cubic-bezier(.2,1.4,.4,1) .34s backwards; }
+#app.entering > :nth-child(2) { animation-delay: .41s; }
+#app.entering > :nth-child(3) { animation-delay: .48s; }
+#app.entering > :nth-child(n+4) { animation-delay: .55s; }
+@keyframes land { from { opacity: 0; transform: translateY(40px) scale(.92); } }
 nav button { transition: opacity .2s, transform .2s; }
 nav button:active { transform: scale(.88); }
 .birthday input { font-size: 1.9rem; min-height: 64px; }

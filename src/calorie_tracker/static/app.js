@@ -235,7 +235,7 @@ function tour() {
       h("h2", {}, title), h("p", {}, text), next);
     next.focus({ preventScroll: true });
   };
-  app.classList.remove("from-left", "from-right"); // measure things where they will stay
+  app.classList.remove("entering"); // measure things where they will stay
   document.body.append(overlay);
   go(0);
 }
@@ -435,22 +435,38 @@ function celebrate() {
   }
 }
 
-// A new screen slides in from the side its tab is on, once its content arrives.
-const ORDER = ["today", "menu", "add", "craving", "progress", "me"];
+// Moving between screens: colour bursts out of the tapped tab, the screen's icon
+// pops, and the burst opens onto the new page while its pieces settle into place.
+const BURSTS = { today: "🍽️", menu: "📸", add: "😋", craving: "🤤", progress: "📅", me: "✨" };
 let shownTab = null;
-let entering = null;
+let entering = false;
 new MutationObserver(() => {
   if (!entering) return;
-  app.classList.remove("from-left", "from-right");
+  app.classList.remove("entering");
   void app.offsetWidth; // restarts the animation
-  app.classList.add(entering);
-  entering = null;
+  app.classList.add("entering");
+  entering = false;
 }).observe(app, { childList: true });
 
+function burst() {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const button = nav.querySelector(`[data-tab="${tab === "craving" ? "add" : tab}"]`);
+  const from = button.getBoundingClientRect();
+  const layer = h("div", { className: "burst", ariaHidden: "true" }, h("span", {}, BURSTS[tab]));
+  layer.style.setProperty("--x", `${from.left + from.width / 2}px`);
+  layer.style.setProperty("--y", `${from.top + from.height / 2}px`);
+  document.querySelector(".burst")?.remove();
+  document.body.append(layer);
+  setTimeout(() => layer.remove(), 750);
+}
+
 function markTab() {
-  if (tab !== shownTab) entering = ORDER.indexOf(tab) < ORDER.indexOf(shownTab) ? "from-left" : "from-right";
+  if (shownTab && tab !== shownTab) {
+    entering = true;
+    burst();
+  }
   shownTab = tab;
-  for (const b of nav.children) b.toggleAttribute("aria-current", b.dataset.tab === tab);
+for (const b of nav.children) b.toggleAttribute("aria-current", b.dataset.tab === tab);
 }
 
 function show(next) {
