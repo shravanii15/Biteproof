@@ -13,6 +13,8 @@ dependencies = [
     "duckdb",
     "dbt-core",
     "dbt-duckdb",
+    "psycopg[binary]",
+    "google-auth[requests]",
 ]
 
 [project.optional-dependencies]

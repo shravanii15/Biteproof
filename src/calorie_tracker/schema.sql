@@ -1,0 +1,53 @@
+create table if not exists users (
+    user_id uuid primary key default gen_random_uuid(),
+    google_sub text not null unique,
+    name text not null,
+    created_at timestamptz not null default now()
+);
+
+-- only a hash of each session token is stored
+create table if not exists sessions (
+    token_hash text primary key,
+    user_id uuid not null references users on delete cascade,
+    expires_at timestamptz not null
+);
+
+create table if not exists meals (
+    meal_id uuid primary key default gen_random_uuid(),
+    user_id uuid not null references users on delete cascade,
+    eaten_at timestamptz not null default now(),
+    source text not null check (source in ('text', 'recipe', 'menu', 'search'))
+);
+create index if not exists meals_user_time on meals (user_id, eaten_at);
+
+create table if not exists meal_items (
+    item_id bigint generated always as identity primary key,
+    meal_id uuid not null references meals on delete cascade,
+    user_id uuid not null references users on delete cascade,
+    food_id bigint not null,
+    amount double precision not null,
+    unit text not null,
+    grams double precision not null check (grams > 0),
+    grams_low double precision not null,
+    grams_high double precision not null,
+    match_score double precision,
+    confidence text not null check (confidence in ('high', 'medium', 'low'))
+);
+
+grant usage on schema public to calorie_app;
+grant select, insert, delete on users, sessions, meals, meal_items to calorie_app;
+grant update (name) on users to calorie_app;
+
+alter table meals enable row level security;
+alter table meal_items enable row level security;
+
+drop policy if exists own_meals on meals;
+create policy own_meals on meals to calorie_app
+    using (user_id = nullif(current_setting('app.user_id', true), '')::uuid);
+drop policy if exists own_items on meal_items;
+create policy own_items on meal_items to calorie_app
+    using (user_id = nullif(current_setting('app.user_id', true), '')::uuid)
+    with check (
+        user_id = nullif(current_setting('app.user_id', true), '')::uuid
+        and exists (select 1 from meals m where m.meal_id = meal_items.meal_id)
+    );
