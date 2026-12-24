@@ -1,4 +1,5 @@
 :root {
+  --body: "Manrope", system-ui, sans-serif; --display: "Instrument Serif", Georgia, serif;
   --bg: #0b0b12; --card: rgba(255,255,255,.06); --line: rgba(255,255,255,.1);
   --text: #f6f5ff; --dim: #a09db8;
   --accent: #c8ff4d; --link-color: #4de1ff; --nav: rgba(22,22,32,.85); --sheet: #15151f;
@@ -7,7 +8,7 @@
 * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
 body {
   background: var(--bg); color: var(--text); min-height: 100dvh; overflow-x: hidden;
-  font-family: ui-rounded, "SF Pro Rounded", "Segoe UI Variable Display", system-ui, sans-serif;
+  font-family: var(--body);
 }
 .blob { position: fixed; width: 60vmax; height: 60vmax; border-radius: 50%; filter: blur(90px); opacity: .22; z-index: -1; }
 .blob.one { background: var(--violet); top: -30vmax; left: -20vmax; }
@@ -134,7 +135,6 @@ h1 { font-weight: 850; }
 }
 :root[data-theme="light"] body { background: linear-gradient(170deg, #ffe3d3, #fff6ee 35%, #f6ecff 75%, #ffe8ef) fixed; }
 :root[data-theme="light"] .blob { opacity: .4; }
-:root[data-theme="light"] :is(h1, h2, .total b, .ring b) { font-family: ui-serif, "New York", "Iowan Old Style", Georgia, serif; letter-spacing: -.02em; }
 :root[data-theme="light"] .grad { background-image: linear-gradient(100deg, #e8590c, #d2386c, #7c4dff); font-style: italic; }
 :root[data-theme="light"] :is(.card, .search, .pill, .choice) { box-shadow: 0 10px 30px rgba(170,80,100,.11); }
 :root[data-theme="light"] .hero-card { background-image: linear-gradient(140deg, #ffd3b6, #ffaaa5 45%, #d5b8ff); box-shadow: 0 22px 50px rgba(232,110,120,.3); }
@@ -151,7 +151,6 @@ h1 { font-weight: 850; }
 }
 :root[data-theme="chaos"] body {
   background: linear-gradient(#fff3 2px, transparent 2px) 0 0 / 34px 34px, linear-gradient(90deg, #fff3 2px, transparent 2px) 0 0 / 34px 34px, linear-gradient(180deg, #8f6bff, #ff7ac8 45%, #ffb36b 80%, #ffe66b) fixed;
-  font-family: "Chalkboard SE", "Comic Sans MS", ui-rounded, sans-serif;
 }
 :root[data-theme="chaos"] .blob { display: none; }
 :root[data-theme="chaos"] body::after { content: "✦ 💿 ⭐ 🦋 ✦"; position: fixed; inset: 30% -8px auto; display: flex; justify-content: space-between; word-spacing: 82vw; font-size: 2rem; pointer-events: none; animation: bob 3s ease-in-out infinite alternate; z-index: -1; }
@@ -164,7 +163,7 @@ h1 { font-weight: 850; }
 :root[data-theme="chaos"] .tile:nth-child(3) { transform: rotate(5deg); }
 :root[data-theme="chaos"] .meal:nth-of-type(odd) { transform: rotate(.9deg); }
 :root[data-theme="chaos"] .meal:nth-of-type(even) { transform: rotate(-.9deg); }
-:root[data-theme="chaos"] :is(h1, h2) { font-family: "Arial Black", "Marker Felt", Impact, sans-serif; color: #fff; text-shadow: 3px 3px 0 #17102b, -2px -2px 0 #17102b, 2px -2px 0 #17102b, -2px 2px 0 #17102b; transform: rotate(-2deg); }
+:root[data-theme="chaos"] :is(h1, h2) { font-family: "Syne", var(--body); font-weight: 800; color: #fff; text-shadow: 3px 3px 0 #17102b, -2px -2px 0 #17102b, 2px -2px 0 #17102b, -2px 2px 0 #17102b; transform: rotate(-2deg); }
 :root[data-theme="chaos"] .grad { color: #ffe94d; background: none; }
 :root[data-theme="chaos"] :is(.cta, .pill.on) { background: #ffe94d; color: #17102b; }
 :root[data-theme="chaos"] .dim:not(.card, .card .dim, button) { background: rgba(255,255,255,.9); color: #17102b; border-radius: 8px; width: fit-content; max-width: 100%; padding: 2px 8px; }
@@ -247,3 +246,28 @@ article.meal details { margin: 0; }
 .slot { text-transform: capitalize; }
 .slot .check { display: flex; align-items: center; gap: 10px; }
 .slot input[type=time] { font-size: 16px; color: var(--text); background: var(--sheet); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; }
+
+/* type: fonts are served by the app itself (SIL Open Font License, see /fonts) */
+@font-face { font-family: "Manrope"; src: url("/fonts/manrope.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
+@font-face { font-family: "Instrument Serif"; src: url("/fonts/serif.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Instrument Serif"; src: url("/fonts/serif-italic.woff2") format("woff2"); font-style: italic; font-display: swap; }
+@font-face { font-family: "Syne"; src: url("/fonts/syne.woff2") format("woff2"); font-weight: 400 800; font-display: swap; }
+h1, h2, .brand, .total b, .hero-card .ring b, .bignum input { font-family: var(--display); font-weight: 400; letter-spacing: -.01em; }
+h1 { font-size: 2.6rem; }
+h2 { font-size: 1.55rem; }
+.login h1 { font-size: 4.4rem; line-height: .95; }
+.quiz h1 { font-size: 2.9rem; line-height: 1.02; }
+.hero-card .ring b { font-size: 4.4rem; }
+.grad { padding-right: .06em; }
+:root[data-theme="chaos"] :is(h1, h2) { font-family: "Syne", var(--body); font-weight: 800; }
+:root[data-theme="chaos"] h1 { font-size: 2.1rem; }
+:root[data-theme="chaos"] h2 { font-size: 1.15rem; }
+:root[data-theme="chaos"] .login h1 { font-size: 3rem; }
+
+.wordmark { display: grid; justify-items: center; gap: 4px; text-align: center; }
+.wordmark img { filter: drop-shadow(0 10px 24px rgba(77,225,255,.45)); animation: bob 3s ease-in-out infinite alternate; }
+.wordmark .brand { font-size: 4rem; line-height: 1; color: var(--text); }
+.wordmark em { font-style: italic; }
+:root[data-theme="chaos"] .wordmark .brand { font-family: "Syne", var(--body); font-weight: 800; font-size: 3rem; }
+.facts { display: grid; gap: 10px; }
+.facts strong { text-align: right; }

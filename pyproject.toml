@@ -30,4 +30,4 @@ testpaths = ["tests"]
 pythonpath = ["."]
 
 [tool.setuptools.package-data]
-calorie_tracker = ["schema.sql", "static/*"]
+calorie_tracker = ["schema.sql", "static/*", "static/fonts/*"]

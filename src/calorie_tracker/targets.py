@@ -7,9 +7,14 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-ACTIVITY = {"sedentary": 1.2, "light": 1.375, "moderate": 1.55, "active": 1.725}
+ACTIVITY = {"sedentary": 1.2, "light": 1.375, "moderate": 1.55, "active": 1.725, "athlete": 1.9}
 FLOOR = {"female": 1200, "male": 1500}
-PROTEIN_PER_KG = {"lose": 1.4, "maintain": 1.0, "gain": 1.6}
+PROTEIN_PER_KG = {
+    "lose_gentle": 1.4, "lose": 1.6, "recomp": 1.8, "maintain": 1.0, "perform": 1.6, "gain": 1.6,
+}
+# daily calories below maintenance: (at most this many, at most this share)
+DEFICIT = {"lose_gentle": (250, 0.1), "lose": (500, 0.2), "recomp": (200, 0.08)}
+KCAL_PER_KG = 7700  # rough energy in a kilogram of body weight
 UNDERWEIGHT_BMI = 18.5
 
 
@@ -18,8 +23,8 @@ class Profile(BaseModel):
     age: int = Field(ge=18, le=100)  # adults only
     height_cm: float = Field(ge=120, le=230)
     weight_kg: float = Field(ge=35, le=300)
-    activity: Literal["sedentary", "light", "moderate", "active"]
-    goal: Literal["lose", "maintain", "gain"]
+    activity: Literal["sedentary", "light", "moderate", "active", "athlete"]
+    goal: Literal["lose_gentle", "lose", "recomp", "maintain", "perform", "gain"]
 
 
 class Targets(BaseModel):
@@ -29,6 +34,8 @@ class Targets(BaseModel):
     fat_g: int
     fiber_g: int
     maintenance_kcal: int
+    resting_kcal: int
+    weekly_kg: float  # expected change; negative means losing
     note: str
 
 
@@ -42,10 +49,11 @@ def daily_targets(profile: Profile) -> Targets:
     maintenance = resting * ACTIVITY[profile.activity]
 
     goal, note = profile.goal, ""
-    if goal == "lose" and bmi < UNDERWEIGHT_BMI:
+    if goal in DEFICIT and bmi < UNDERWEIGHT_BMI:
         goal, note = "maintain", "Your weight is already low, so this target maintains it. A doctor can advise you."
-    if goal == "lose":
-        kcal = maintenance - min(500, maintenance * 0.2)
+    if goal in DEFICIT:
+        most, share = DEFICIT[goal]
+        kcal = maintenance - min(most, maintenance * share)
     elif goal == "gain":
         kcal = maintenance + 300
     else:
@@ -65,5 +73,7 @@ def daily_targets(profile: Profile) -> Targets:
         fat_g=round(fat),
         fiber_g=round(kcal / 1000 * 14),
         maintenance_kcal=round(maintenance / 10) * 10,
+        resting_kcal=round(resting / 10) * 10,
+        weekly_kg=0 if goal in ("maintain", "perform") else round((kcal - maintenance) * 7 / KCAL_PER_KG, 2),
         note=note,
     )

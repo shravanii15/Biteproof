@@ -35,3 +35,12 @@ def test_underweight_people_are_not_given_a_deficit():
 def test_children_and_implausible_values_are_rejected(changes):
     with pytest.raises(ValidationError):
         person(**changes)
+
+
+def test_goals_differ_in_calories_and_protein():
+    body = dict(sex="female", age=30, height_cm=165, weight_kg=70, activity="moderate")
+    by_goal = {g: daily_targets(Profile(**body, goal=g))
+               for g in ("lose", "lose_gentle", "recomp", "maintain", "gain")}
+    assert by_goal["lose"].kcal < by_goal["lose_gentle"].kcal < by_goal["maintain"].kcal < by_goal["gain"].kcal
+    assert by_goal["recomp"].protein_g > by_goal["lose"].protein_g > by_goal["maintain"].protein_g
+    assert by_goal["lose"].weekly_kg < by_goal["lose_gentle"].weekly_kg < 0 == by_goal["maintain"].weekly_kg

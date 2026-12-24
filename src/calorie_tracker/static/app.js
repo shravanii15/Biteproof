@@ -128,7 +128,10 @@ async function showLogin() {
   const button = h("div");
   app.replaceChildren(
     h("section", { className: "login" },
-      h("div", { className: "row" }, h("p", { className: "brand" }, "Biteproof"), h("span", { className: "tag" }, "free forever")),
+      h("div", { className: "wordmark" },
+        h("img", { src: "/logo.svg", alt: "", width: 68, height: 68 }),
+        h("p", { className: "brand", ariaLabel: "Biteproof" }, "bite", h("em", { className: "grad" }, "proof")),
+        h("span", { className: "tag" }, "free forever")),
       h("h1", {}, "eat it.", h("br"), "snap it.", h("br"), h("span", { className: "grad" }, "prove it.")),
       h("p", { className: "lead" }, "Your daily calorie number, and every bite counted against it using real USDA food data."),
       h("div", { className: "demo", ariaHidden: "true" },
@@ -178,6 +181,23 @@ function home() {
   dayOffset = 0;
   // opened by tapping a reminder
   show(location.search === "?add" ? "add" : "today");
+}
+
+const GOAL_NAMES = {
+  lose_gentle: ["🌱", "Lose fat, gently", "Small calorie gap, easiest to keep up"],
+  lose: ["📉", "Lose fat, steadily", "Bigger gap, high protein"],
+  recomp: ["✨", "Tone up", "Slight gap, most protein. Best with strength training"],
+  maintain: ["⚖️", "Maintain", "Eat what you use"],
+  perform: ["⚡", "Fuel my training", "Maintenance calories, athlete-level protein"],
+  gain: ["💪", "Build muscle", "A little extra and plenty of protein"],
+};
+
+// expected weekly change, in the user's units
+function pace(targets) {
+  const imperial = (localStorage.getItem("units") || (navigator.language === "en-US" ? "imperial" : "metric")) === "imperial";
+  if (Math.abs(targets.weekly_kg) < 0.05) return "Holds your weight about steady";
+  const amount = Math.abs(targets.weekly_kg) * (imperial ? 2.20462 : 1);
+  return `Roughly ${amount.toFixed(1)} ${imperial ? "lb" : "kg"} ${targets.weekly_kg < 0 ? "down" : "up"} a week`;
 }
 
 // One question per screen; the answers make the daily number the app is built around.
@@ -250,7 +270,7 @@ function quiz(profile = null) {
     }, [units(askHeight)]);
   };
 
-  const askWeight = () => askNumbers("And your weight?", "⚖️ Only you can see this. No judging, ever.",
+  const askWeight = () => askNumbers("And your weight?", "Only you can see this.",
     [bigNumber(answers.weight_kg && Math.round(answers.weight_kg * (imperial ? 2.20462 : 1)),
       imperial ? 78 : 35, imperial ? 660 : 300, imperial ? "lb" : "kg")],
     (weight) => {
@@ -259,20 +279,19 @@ function quiz(profile = null) {
     }, [units(askWeight)]);
 
   const steps = [
-    pickOne("goal", "What's the vibe?", "You can change this whenever you like.", [
-      ["lose", "🪶", "Lean out slowly", "A gentle calorie gap"],
-      ["maintain", "⚖️", "Stay as I am", "Eat what you use"],
-      ["gain", "💪", "Build up", "A little extra, more protein"]]),
+    pickOne("goal", "What are you here for?", "This shapes your calories and protein. Change it any time.",
+      Object.entries(GOAL_NAMES).map(([key, [icon, label, detail]]) => [key, icon, label, detail])),
     pickOne("sex", "Which body formula?", "The energy equation differs by sex.", [
       ["female", "♀️", "Female", "Uses the female equation"],
       ["male", "♂️", "Male", "Uses the male equation"],
       ["pregnant", "🤰", "Pregnant or breastfeeding", "Needs differ a lot"]]),
     askAge, askHeight, askWeight,
-    pickOne("activity", "How much do you move?", "Be honest, the couch counts 🛋️", [
+    pickOne("activity", "How much do you move?", "Count your job and your workouts.", [
       ["sedentary", "🛋️", "Mostly sitting", "Little exercise"],
       ["light", "🚶", "Lightly active", "Exercise 1–3 days a week"],
       ["moderate", "🏃", "Pretty active", "Exercise 3–5 days a week"],
-      ["active", "🔥", "Very active", "Exercise 6–7 days a week"]]),
+      ["active", "🔥", "Very active", "Exercise 6–7 days a week"],
+      ["athlete", "🏗️", "Extremely active", "Physical job plus training, or two-a-days"]]),
   ];
   // the pregnancy answer ends the quiz instead of producing a number
   const sexStep = steps[1];
@@ -296,6 +315,9 @@ function quiz(profile = null) {
       h("div", { className: "hero-card reveal" },
         h("div", { className: "total" }, number), h("p", {}, "kcal a day"),
         h("p", {}, `💪 ${targets.protein_g} g protein · ⚡ ${targets.carbs_g} g carbs · 🥑 ${targets.fat_g} g fat`)),
+      h("div", { className: "card facts" },
+        [["At complete rest you burn", `${targets.resting_kcal} kcal`], ["With your activity", `${targets.maintenance_kcal} kcal`], ["Your pace", pace(targets)]]
+          .map(([label, value]) => h("div", { className: "row" }, h("span", { className: "dim" }, label), h("strong", {}, value)))),
       h("p", { className: "dim note" }, `${targets.note} An estimate for healthy adults, not medical advice. If you have a health condition or a history of disordered eating, talk to a professional first.`),
       h("button", { className: "cta", onclick: () => { localStorage.removeItem("quizSkipped"); home(); celebrate(); } }, "Let's eat 🍽️"));
     countUp(number, targets.kcal);
@@ -896,7 +918,8 @@ function targetCard() {
     box.replaceChildren(
       h("div", { className: "total" }, h("b", {}, String(targets.kcal)), h("span", {}, "kcal a day")),
       h("p", {}, `💪 ${targets.protein_g} g protein · ⚡ ${targets.carbs_g} g carbs · 🥑 ${targets.fat_g} g fat · 🥦 ${targets.fiber_g} g fibre`),
-      h("p", { className: "dim" }, `Staying the same weight takes about ${targets.maintenance_kcal} kcal. ${targets.note}`),
+      h("p", {}, h("strong", {}, GOAL_NAMES[profile.goal].slice(0, 2).join(" "))),
+      h("p", { className: "dim" }, `${pace(targets)}. Staying the same weight takes about ${targets.maintenance_kcal} kcal. ${targets.note}`),
       h("p", { className: "dim" }, "An estimate for healthy adults, not medical advice."),
       h("button", { className: "cta", onclick: () => quiz(profile) }, "Retake the quiz"),
       h("p", {}, h("button", { className: "dim", onclick: async () => {
