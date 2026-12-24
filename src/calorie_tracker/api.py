@@ -90,6 +90,7 @@ class MealIn(BaseModel):
     items: list[ItemIn] = Field(min_length=1, max_length=50)
     eaten_at: AwareDatetime | None = None
     source: Literal["search", "menu", "photo"] = "search"
+    name: str | None = Field(default=None, max_length=80)
 
 
 class MenuPhoto(BaseModel):
@@ -112,6 +113,7 @@ class Item(Nutrients):
 class Meal(BaseModel):
     meal_id: UUID
     eaten_at: datetime
+    name: str | None
     items: list[Item]
 
 
@@ -268,7 +270,7 @@ def log_recipe(
     if not recipe:
         raise HTTPException(404, "Recipe not found")
     share = servings / recipe["servings"]
-    meal = MealIn(source="search", items=[
+    meal = MealIn(source="search", name=recipe["name"], items=[
         ItemIn(food_id=i["food_id"], unit="g", amount=i["grams"] * share,
                grams_low=i["grams_low"] * share, grams_high=i["grams_high"] * share)
         for i in recipe["items"]
@@ -397,9 +399,10 @@ def log_meal(body: MealIn, user: dict = Depends(auth.current_user)) -> dict[str,
     converted = [(item, _grams(item)) for item in body.items]
     with db.connect(user["user_id"]) as con:
         meal_id = con.execute(
-            """insert into meals (user_id, eaten_at, source)
-               values (%s, coalesce(%s, now()), %s) returning meal_id""",
-            [user["user_id"], body.eaten_at, "recipe" if body.source == "photo" else body.source],
+            """insert into meals (user_id, eaten_at, source, name)
+               values (%s, coalesce(%s, now()), %s, %s) returning meal_id""",
+            [user["user_id"], body.eaten_at, "recipe" if body.source == "photo" else body.source,
+             body.name],
         ).fetchone()["meal_id"]
         for item, (grams, low, high) in converted:
             con.execute(
@@ -418,7 +421,7 @@ def list_meals(
 ) -> list[Meal]:
     with db.connect(user["user_id"]) as con:
         rows = con.execute(
-            """select m.meal_id, m.eaten_at, i.food_id, i.amount, i.unit, i.grams,
+            """select m.meal_id, m.eaten_at, m.name, i.food_id, i.amount, i.unit, i.grams,
                       i.grams_low, i.grams_high, i.confidence
                from meals m join meal_items i using (meal_id)
                where m.user_id = %s and m.eaten_at >= %s and m.eaten_at < %s
@@ -429,7 +432,8 @@ def list_meals(
     meals: dict[UUID, Meal] = {}
     for row in rows:
         meal = meals.setdefault(
-            row["meal_id"], Meal(meal_id=row["meal_id"], eaten_at=row["eaten_at"], items=[])
+            row["meal_id"],
+            Meal(meal_id=row["meal_id"], eaten_at=row["eaten_at"], name=row["name"], items=[]),
         )
         food = foods.get(row["food_id"])
         if food is None:  # dropped by a later USDA release

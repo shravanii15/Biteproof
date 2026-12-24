@@ -125,4 +125,5 @@ def test_recipe_logs_one_serving_and_stays_private(client_for):
     assert asha.post(f"/api/recipes/{recipe_id}/log").status_code == 201
     [meal] = asha.get("/api/meals", params={**RANGE, "end": "2028-01-01T00:00:00Z"}).json()
     assert meal["items"][0]["grams"] == pytest.approx(50)
+    assert meal["name"] == "Big batch"
     assert asha.delete(f"/api/recipes/{recipe_id}").status_code == 204

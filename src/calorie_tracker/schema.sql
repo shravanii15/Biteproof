@@ -18,6 +18,7 @@ create table if not exists meals (
     eaten_at timestamptz not null default now(),
     source text not null check (source in ('text', 'recipe', 'menu', 'search'))
 );
+alter table meals add column if not exists name text;
 create index if not exists meals_user_time on meals (user_id, eaten_at);
 
 create table if not exists meal_items (
