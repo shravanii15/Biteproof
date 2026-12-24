@@ -315,3 +315,5 @@ nav button:active { transform: scale(.88); }
 .taste .search { margin: 8px 0; }
 .taste .chips { margin: 8px 0 0; }
 .thumbs { padding: 10px 0; }
+.travelbtn { margin-top: 12px; }
+.chips.travel { max-height: none; }

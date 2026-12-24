@@ -37,3 +37,22 @@ def test_words_match_whole():
 def test_every_listed_dish_has_traits():
     assert all(taste.traits(d["ingredients"]) for d in taste.dishes().values())
     assert len(taste.dishes()) > 80
+
+
+def test_travel_ranks_one_cuisine_and_leaves_out_known_dishes():
+    mine = [rated("butter chicken"), rated("margherita pizza")]
+    result = taste.travel(mine, "Italian")
+    names = [d["name"] for d in result["love"]]
+    assert names and "margherita pizza" not in names
+    assert all(taste.dishes()[n]["cuisine"] == "Italian" for n in names)
+    assert not set(names) & {d["name"] for d in result["skip"]}
+
+
+def test_travel_needs_a_favourite():
+    assert taste.travel([], "Italian") == {"love": [], "skip": []}
+
+
+def test_disliked_seafood_is_not_recommended_first():
+    mine = [rated("butter chicken"), rated("grilled sardines", False)]
+    first = taste.travel(mine, "Portuguese")["love"][0]
+    assert "seafood" not in taste.traits(first["ingredients"])

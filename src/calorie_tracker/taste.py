@@ -24,7 +24,7 @@ RULES = {
     "savory": "soy sauce parmesan mushroom broth miso fish sauce garlic bacon",
     "chicken": "chicken duck turkey",
     "red meat": "beef pork lamb bacon ham sausage steak",
-    "seafood": "fish shrimp prawn salmon tuna cod sardine crab",
+    "seafood": "fish shrimp prawn salmon tuna cod sardine crab clam octopus barnacle seafood",
     "cheese": "cheese paneer mozzarella parmesan feta cheddar mascarpone",
     "rice": "rice risotto",
     "noodles": "noodle pasta spaghetti fettuccine ramen udon macaroni",
@@ -100,6 +100,48 @@ def picks(rated: list[dict], menu: list[str]) -> list[dict | None]:
     return result
 
 
+def travel(rated: list[dict], cuisine: str, k: int = 5) -> dict:
+    """Dishes of one cuisine you'd probably love, and a couple you might skip."""
+    weights = profile(rated)
+    liked = [row for row in rated if row["liked"]]
+    known = {row["name"] for row in rated}
+    pool = [(d, _described(d)) for d in dishes().values() if d["cuisine"] == cuisine and d["name"] not in known]
+    if not liked or not pool:
+        return {"love": [], "skip": []}
+    scores = {d["name"]: similarity(weights, found) for d, found in pool}
+    chosen: list[tuple[dict, set[str]]] = []
+    rest = [entry for entry in pool if scores[entry[0]["name"]] > 0.2]
+    while rest and len(chosen) < k:
+        # a small penalty for resembling what is already listed, so the list has variety
+        def value(entry):
+            alike = max((len(entry[1] & t) / len(entry[1] | t) for _, t in chosen), default=0)
+            return scores[entry[0]["name"]] - 0.25 * alike
+
+        best = max(rest, key=value)
+        rest.remove(best)
+        chosen.append(best)
+
+    def card(dish: dict, found: set[str]) -> dict:
+        closest = max(liked, key=lambda row: len(found & _described(row)))
+        shared = found & _described(closest)
+        return {
+            "name": dish["name"], "ingredients": dish["ingredients"],
+            "like": closest["name"] if shared else None,
+            "traits": sorted(shared, key=lambda t: (-weights.get(t, 0), t))[:3],
+        }
+
+    listed = {d["name"] for d, _ in chosen}
+    unlikely = sorted(
+        (e for e in pool if e[0]["name"] not in listed and scores[e[0]["name"]] < 0.25),
+        key=lambda e: (scores[e[0]["name"]], e[0]["name"]),
+    )[:2]
+    skip = [
+        {**card(d, found), "unusual": sorted(t for t in found if weights.get(t, 0) <= 0)[:3]}
+        for d, found in unlikely
+    ]
+    return {"love": [card(d, found) for d, found in chosen], "skip": skip}
+
+
 class Rating(BaseModel):
     """Either a dish from our list, or a meal described by the USDA foods in it."""
 
@@ -124,7 +166,15 @@ def my_taste(user: dict = Depends(auth.current_user)) -> dict:
     rated = _rated(user["user_id"])
     weights = profile(rated)
     top = sorted((t for t, w in weights.items() if w > 0), key=lambda t: (-weights[t], t))[:5]
-    return {"rated": [{"name": r["name"], "liked": r["liked"]} for r in rated], "top": top}
+    return {
+        "rated": [{"name": r["name"], "liked": r["liked"]} for r in rated], "top": top,
+        "cuisines": sorted({d["cuisine"] for d in dishes().values()}),
+    }
+
+
+@router.get("/travel")
+def suggestions(cuisine: str = Query(max_length=40), user: dict = Depends(auth.current_user)) -> dict:
+    return travel(_rated(user["user_id"]), cuisine)
 
 
 @router.get("/dishes")

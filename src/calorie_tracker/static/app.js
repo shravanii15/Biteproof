@@ -1361,7 +1361,7 @@ function tasteCard() {
   const results = h("div", { className: "chips" });
   const input = h("input", { className: "search", type: "search", placeholder: "butter chicken, pad thai, tacos…", ariaLabel: "Find a dish you love", maxLength: 60 });
   const draw = async () => {
-    const { rated, top } = await api("/api/taste");
+    const { rated, top, cuisines } = await api("/api/taste");
     const chip = (row) => h("button", { className: row.liked ? "pill on" : "pill", ariaLabel: `Remove ${row.name}`, onclick: async () => {
       await api(`/api/taste?name=${encodeURIComponent(row.name)}`, { method: "DELETE" });
       draw();
@@ -1370,7 +1370,8 @@ function tasteCard() {
       h("p", { className: "dim" }, rated.length
         ? (top.length ? `You lean ${top.join(", ")}.` : "Add a dish you love.")
         : "Add 3 to 5 dishes you love. Menus will then show your likely favourites."),
-      h("div", { className: "chips" }, rated.map(chip)));
+      h("div", { className: "chips" }, rated.map(chip)),
+      rated.some((r) => r.liked) ? h("button", { className: "cta travelbtn", onclick: () => showTravel(cuisines) }, "✈️ Going somewhere?") : "");
   };
   let timer;
   input.oninput = () => {
@@ -1391,6 +1392,38 @@ function tasteCard() {
   box.append(summary, input, results);
   draw().catch(() => box.replaceChildren(h("p", { className: "dim" }, "Couldn't load your Taste Passport.")));
   return box;
+}
+
+const FLAGS = { American: "🇺🇸", Chinese: "🇨🇳", Ethiopian: "🇪🇹", French: "🇫🇷", Indian: "🇮🇳", Italian: "🇮🇹", Japanese: "🇯🇵", Korean: "🇰🇷", Mediterranean: "🌊", Mexican: "🇲🇽", Portuguese: "🇵🇹", Spanish: "🇪🇸", Thai: "🇹🇭", Turkish: "🇹🇷", Vietnamese: "🇻🇳" };
+
+// pick where you're going, see what to order there
+function showTravel(cuisines) {
+  tab = "travel";
+  markTab();
+  const results = h("div");
+  const dishCard = (dish, why) => h("div", { className: "card meal" }, h("strong", {}, dish.name),
+    h("p", { className: "yourpick" }, why), h("p", { className: "dim" }, dish.ingredients.replaceAll(";", ",")));
+  const chips = cuisines.map((cuisine) => {
+    const chip = h("button", { className: "pill" }, `${FLAGS[cuisine] || "🍽️"} ${cuisine}`);
+    chip.onclick = async () => {
+      chips.forEach((c) => c.classList.toggle("on", c === chip));
+      const { love, skip } = await api(`/api/taste/travel?cuisine=${encodeURIComponent(cuisine)}`);
+      if (!chip.classList.contains("on")) return; // another one was tapped meanwhile
+      results.replaceChildren(
+        h("h2", {}, "You'll probably love"),
+        ...(love.length ? love.map((d) => dishCard(d, `💚 ${d.traits.join(", ")}${d.like ? `, like your ${d.like}` : ""}`))
+          : [h("p", { className: "dim" }, "Nothing here matches yet. Add more favourites.")]),
+        skip.length ? h("h2", {}, "Maybe skip") : "",
+        ...skip.map((d) => dishCard(d, d.unusual.length ? `🤷 ${d.unusual.join(", ")}: not your usual` : "🤷 not much like your favourites")),
+        h("p", { className: "dim note" }, "Based on taste only. Ingredients are typical ones, so ask the restaurant about allergies."));
+    };
+    return chip;
+  });
+  app.replaceChildren(
+    h("div", { className: "row" }, h("h1", {}, "Where ", h("span", { className: "grad" }, "to?")),
+      h("button", { className: "pill", onclick: () => show("me") }, "‹ Back")),
+    h("p", { className: "dim" }, "Pick the food you're about to meet."),
+    h("div", { className: "chips travel" }, chips), results);
 }
 
 // thumbs on a logged meal teach the passport
