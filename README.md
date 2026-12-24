@@ -1,4 +1,6 @@
-# Grounded calorie tracker
+# Biteproof
+
+Proof for every bite: a grounded calorie tracker.
 
 A calorie and nutrition tracker for home-cooked and mixed dishes, where every
 number comes from USDA FoodData Central rather than a language model's guess.

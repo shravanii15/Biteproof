@@ -1,7 +1,7 @@
 # Render Blueprint. Secrets are typed into the dashboard, never stored here.
 services:
   - type: web
-    name: nom-calorie-tracker
+    name: biteproof
     runtime: docker
     plan: free
     region: singapore   # keep in the same region as the Neon database

@@ -54,6 +54,7 @@ async function showLogin() {
   const button = h("div");
   app.replaceChildren(
     h("section", { className: "login" },
+      h("p", { className: "brand" }, "Biteproof"),
       h("h1", {}, "eat.", h("br"), "log.", h("br"), h("span", { className: "grad" }, "no guessing.")),
       h("p", { className: "dim" }, "Calories and macros from real USDA food data, not made-up AI numbers. Free."),
       button,

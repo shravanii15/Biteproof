@@ -76,7 +76,7 @@ In [Google Cloud Console](https://console.cloud.google.com/):
    `render.yaml`.
 2. Fill in `GOOGLE_CLIENT_ID` (step 4) and `DATABASE_URL` (the app string).
 3. Deploy. The first build downloads the USDA data and takes several minutes.
-4. Copy your site's address, such as `https://nom-calorie-tracker.onrender.com`.
+4. Copy your site's address, such as `https://biteproof.onrender.com`.
 5. Back in Google Cloud, add that address to **Authorized JavaScript origins**
    (no slash at the end). It can take a few minutes to take effect.
 

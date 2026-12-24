@@ -19,7 +19,7 @@ MACROS = ("kcal", "protein_g", "carbs_g", "fat_g", "fiber_g")
 STATIC = Path(__file__).with_name("static")
 PREFERRED = ("default", "medium", "each", "slice", "tbsp", "cup", "serving", "piece", "large", "small")
 
-app = FastAPI(title="Grounded calorie tracker")
+app = FastAPI(title="Biteproof")
 
 
 class Warehouse:
