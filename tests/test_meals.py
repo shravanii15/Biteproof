@@ -98,3 +98,15 @@ def test_logout_and_account_deletion(client_for):
     client.post("/api/auth/logout")
     client.cookies.set("session", token)
     assert client.get("/api/me").status_code == 401
+
+
+def test_profile_gives_targets_and_stays_private(client_for):
+    asha, ben = client_for("asha"), client_for("ben")
+    profile = {"sex": "female", "age": 25, "height_cm": 165, "weight_kg": 60,
+               "activity": "light", "goal": "maintain"}
+    assert asha.put("/api/profile", json=profile).json()["targets"]["kcal"] == 1850
+    assert asha.get("/api/profile").json()["profile"]["weight_kg"] == 60
+    assert ben.get("/api/profile").json() == {"profile": None, "targets": None}
+    assert asha.put("/api/profile", json={**profile, "age": 15}).status_code == 422
+    assert asha.delete("/api/profile").status_code == 204
+    assert asha.get("/api/profile").json()["targets"] is None

@@ -7,6 +7,7 @@ app connection string (the one to give the web host) in `.env.neon`.
 """
 import re
 import secrets
+import sys
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
@@ -37,6 +38,10 @@ def main() -> None:
         owner = parse_owner_url(input("Paste the Neon connection string, then press Enter:\n> "))
     except ValueError as error:
         raise SystemExit(str(error))
+    if "--update" in sys.argv:
+        db.update_schema(owner)
+        print("\nTables are up to date. The app's password is unchanged.")
+        return
     password = secrets.token_urlsafe(24)
     db.init_schema(owner, password)
     OUTPUT.write_text(f"DATABASE_URL={app_url(owner, password)}\n", encoding="utf-8")

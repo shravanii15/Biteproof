@@ -116,7 +116,7 @@ async function api(path, { method = "GET", body } = {}) {
   }
   if (!response.ok) {
     const detail = response.status === 429 || response.status === 503 ? (await response.json()).detail : null;
-    toast(detail || "That didn't work, try again");
+    toast(detail || (response.status === 422 ? "Check the values you entered" : "That didn't work, try again"));
     throw new Error(`${response.status} ${path}`);
   }
   return response.status === 204 ? null : response.json();
@@ -189,6 +189,8 @@ async function showToday() {
   const week = await api(`/api/meals?start=${weekStart.toISOString()}&end=${end.toISOString()}`);
   if (tab !== "today") return;
   const meals = week.filter((m) => new Date(m.eaten_at) >= start);
+  const { targets } = await api("/api/profile").catch(() => ({ targets: null }));
+  if (tab !== "today") return;
   const items = meals.flatMap((m) => m.items);
   const total = (key) => items.reduce((sum, i) => sum + i[key], 0);
 
@@ -219,11 +221,22 @@ async function showToday() {
     part.style.background = COLORS[key];
     return part;
   }));
+  // progress towards the daily target, if the user has set one
+  let progress = null;
+  if (targets) {
+    const left = targets.kcal - Math.round(total("kcal"));
+    const bar = h("i");
+    bar.style.width = `${Math.min((total("kcal") / targets.kcal) * 100, 100)}%`;
+    progress = h("div", {},
+      h("div", { className: "progress" }, bar),
+      h("div", { className: "row" }, h("span", {}, left >= 0 ? `${left} kcal left` : `${-left} kcal over`), h("span", {}, `goal ${targets.kcal}`)),
+      h("p", {}, `Fibre ${Math.round(total("fiber_g"))} of ${targets.fiber_g} g`));
+  }
   const hero = h("section", { className: "hero-card" },
     h("div", { className: "row" }, h("span", {}, "you've eaten"),
       h("span", { className: "streak" }, streak ? `🔥 ${streak >= 7 ? "7+" : streak}-day streak` : "start a streak 🔥")),
     h("div", { className: "total" }, number, h("span", {}, "kcal")),
-    split,
+    progress || split,
     h("p", {}, items.length ? `${items.length} thing${items.length > 1 ? "s" : ""} logged. Every number from USDA.` : "Empty plate. Let's fix that 👇"));
 
   app.replaceChildren(
@@ -233,9 +246,11 @@ async function showToday() {
         h("button", { className: "pill", ariaLabel: "Previous day", onclick: () => move(-1) }, "‹"), " ",
         h("button", { className: "pill", ariaLabel: "Next day", disabled: dayOffset === 0, onclick: () => move(1) }, "›"))),
     hero,
+    targets ? "" : h("button", { className: "card setup", onclick: () => show("me") }, "🎯 Set your daily calorie target →"),
     snapButton(),
     h("div", { className: "macros" }, [["protein_g", "💪"], ["carbs_g", "⚡"], ["fat_g", "🥑"]].map(([key, icon]) =>
-      h("div", { className: `tile ${key}` }, h("span", {}, icon), h("b", {}, `${Math.round(total(key))}g`), h("small", {}, LABELS[key])))),
+      h("div", { className: `tile ${key}` }, h("span", {}, icon), h("b", {}, `${Math.round(total(key))}g`),
+        h("small", {}, targets ? `of ${targets[key]}g ${LABELS[key].toLowerCase()}` : LABELS[key])))),
     h("h2", {}, "Quick add"),
     quickAdd(),
     h("button", { className: "banner", onclick: () => show("menu") },
@@ -552,6 +567,79 @@ async function openPortion(food, added) {
   sheet.showModal();
 }
 
+// Stored in metric; shown in whichever units the user prefers.
+function targetForm() {
+  const box = h("div", { className: "card form" }, "Loading…");
+  let imperial = (localStorage.getItem("units") || (navigator.language === "en-US" ? "imperial" : "metric")) === "imperial";
+
+  const draw = ({ profile, targets }) => {
+    const number = (label, value, min, max) => {
+      const input = h("input", { type: "number", inputMode: "decimal", step: "any", min, max, required: true, value: value ?? "" });
+      return [h("label", {}, label, input), input];
+    };
+    const choice = (label, options, value) => {
+      const select = h("select", { required: true }, h("option", { value: "", disabled: true }, "Choose"),
+        Object.entries(options).map(([key, text]) => h("option", { value: key }, text)));
+      select.value = value || "";
+      return [h("label", {}, label, select), select];
+    };
+    const inches = profile ? Math.round(profile.height_cm / 2.54) : null;
+    const [sexRow, sex] = choice("Sex (for the energy formula)", { female: "Female", male: "Male" }, profile?.sex);
+    const [ageRow, age] = number("Age (18+)", profile?.age, 18, 100);
+    const [feetRow, feet] = number("Height: feet", inches && Math.floor(inches / 12), 3, 7);
+    const [inchRow, inch] = number("inches", inches === null ? null : inches % 12, 0, 11);
+    const [cmRow, cm] = number("Height (cm)", profile && Math.round(profile.height_cm), 120, 230);
+    const [weightRow, weight] = number(imperial ? "Weight (lb)" : "Weight (kg)",
+      profile && Math.round(profile.weight_kg * (imperial ? 2.20462 : 1)), imperial ? 78 : 35, imperial ? 660 : 300);
+    const [activityRow, activity] = choice("How active are you?", { sedentary: "Mostly sitting", light: "Exercise 1–3 days a week", moderate: "Exercise 3–5 days a week", active: "Exercise 6–7 days a week" }, profile?.activity);
+    const [goalRow, goalPick] = choice("Goal", { maintain: "Stay where I am", lose: "Lose slowly", gain: "Gain slowly" }, profile?.goal);
+    const pregnant = h("input", { type: "checkbox" });
+
+    const form = h("form", {},
+      h("div", { className: "chips" }, ["imperial", "metric"].map((unit) =>
+        h("button", { type: "button", className: (unit === "imperial") === imperial ? "pill on" : "pill",
+          onclick: () => { imperial = unit === "imperial"; localStorage.setItem("units", unit); draw({ profile, targets }); } },
+          unit === "imperial" ? "ft / lb" : "cm / kg"))),
+      sexRow, ageRow,
+      imperial ? h("div", { className: "pair" }, feetRow, inchRow) : cmRow,
+      weightRow, activityRow, goalRow,
+      h("label", { className: "check" }, pregnant, "I'm pregnant or breastfeeding"),
+      h("button", { className: "cta", type: "submit" }, targets ? "Update my target" : "Get my target"));
+
+    form.onsubmit = async (event) => {
+      event.preventDefault();
+      if (pregnant.checked) return toast("Please ask your doctor or midwife for your target");
+      const body = {
+        sex: sex.value, age: Math.round(Number(age.value)), activity: activity.value, goal: goalPick.value,
+        height_cm: imperial ? (Number(feet.value) * 12 + Number(inch.value)) * 2.54 : Number(cm.value),
+        weight_kg: imperial ? Number(weight.value) / 2.20462 : Number(weight.value),
+      };
+      try {
+        draw(await api("/api/profile", { method: "PUT", body }));
+        toast("Target saved 🎯");
+      } catch {
+        /* api() already showed a message */
+      }
+    };
+
+    const remove = async () => {
+      await api("/api/profile", { method: "DELETE" });
+      draw({ profile: null, targets: null });
+    };
+    box.replaceChildren(
+      targets ? h("div", { className: "result" },
+        h("div", { className: "total" }, h("b", {}, String(targets.kcal)), h("span", {}, "kcal a day")),
+        h("p", {}, `💪 ${targets.protein_g} g protein · ⚡ ${targets.carbs_g} g carbs · 🥑 ${targets.fat_g} g fat · 🥦 ${targets.fiber_g} g fibre`),
+        h("p", { className: "dim" }, `Staying the same weight takes about ${targets.maintenance_kcal} kcal. ${targets.note}`)) : "",
+      form,
+      h("p", { className: "dim" }, "An estimate for healthy adults, not medical advice. If you have a health condition or a history of disordered eating, talk to a professional first."),
+      targets ? h("button", { className: "dim", onclick: remove }, "Delete my body details") : "");
+  };
+
+  api("/api/profile").then(draw).catch(() => (box.textContent = "Couldn't load your target."));
+  return box;
+}
+
 function showMe() {
   const signOut = async () => {
     await api("/api/auth/logout", { method: "POST" });
@@ -568,6 +656,8 @@ function showMe() {
   };
   app.replaceChildren(
     h("h1", {}, `yo, ${userName}`),
+    h("h2", {}, "Your daily target"),
+    targetForm(),
     h("h2", {}, "Pick your vibe"),
     h("div", { className: "chips" }, Object.entries(THEMES).map(([name, [label]]) =>
       h("button", { className: document.documentElement.dataset.theme === name ? "pill on" : "pill", onclick: () => { setTheme(name); showMe(); } }, label))),

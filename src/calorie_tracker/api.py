@@ -15,6 +15,7 @@ from pydantic import AwareDatetime, BaseModel, Field
 from calorie_tracker import auth, db, gemini, menu
 from calorie_tracker.portions import convert_portion
 from calorie_tracker.search import FoodIndex
+from calorie_tracker.targets import Profile, Targets, daily_targets
 
 MACROS = ("kcal", "protein_g", "carbs_g", "fat_g", "fiber_g")
 STATIC = Path(__file__).with_name("static")
@@ -158,6 +159,46 @@ def delete_account(response: Response, user: dict = Depends(auth.current_user)) 
     with db.connect(user["user_id"]) as con:
         con.execute("delete from users where user_id = %s", [user["user_id"]])
     response.delete_cookie(auth.COOKIE)
+
+
+class ProfileOut(BaseModel):
+    profile: Profile | None
+    targets: Targets | None
+
+
+def _with_targets(profile: Profile | None) -> ProfileOut:
+    return ProfileOut(profile=profile, targets=profile and daily_targets(profile))
+
+
+@app.get("/api/profile")
+def get_profile(user: dict = Depends(auth.current_user)) -> ProfileOut:
+    with db.connect(user["user_id"]) as con:
+        row = con.execute(
+            """select sex, age, height_cm, weight_kg, activity, goal
+               from profiles where user_id = %s""",
+            [user["user_id"]],
+        ).fetchone()
+    return _with_targets(Profile(**row) if row else None)
+
+
+@app.put("/api/profile")
+def save_profile(profile: Profile, user: dict = Depends(auth.current_user)) -> ProfileOut:
+    with db.connect(user["user_id"]) as con:
+        con.execute(
+            """insert into profiles (user_id, sex, age, height_cm, weight_kg, activity, goal)
+               values (%(user_id)s, %(sex)s, %(age)s, %(height_cm)s, %(weight_kg)s, %(activity)s, %(goal)s)
+               on conflict (user_id) do update set sex = excluded.sex, age = excluded.age,
+                   height_cm = excluded.height_cm, weight_kg = excluded.weight_kg,
+                   activity = excluded.activity, goal = excluded.goal""",
+            {"user_id": user["user_id"], **profile.model_dump()},
+        )
+    return _with_targets(profile)
+
+
+@app.delete("/api/profile", status_code=204)
+def delete_profile(user: dict = Depends(auth.current_user)) -> None:
+    with db.connect(user["user_id"]) as con:
+        con.execute("delete from profiles where user_id = %s", [user["user_id"]])
 
 
 @app.get("/api/foods")

@@ -70,3 +70,9 @@ products, so the app must say so before sending anything.
 
 - Some foods have no household portions, so `search_food` should prefer ones that do.
 - Portions with unit `other` keep their description for the agent to choose from.
+
+## Scope change (2026-12-23)
+
+Daily calorie and macro targets were out of scope for version 1. They were added
+at the owner's request, for adults only, with a calorie floor, no deficit for
+underweight users, and none during pregnancy or breastfeeding.

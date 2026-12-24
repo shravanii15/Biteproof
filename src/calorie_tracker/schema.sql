@@ -51,3 +51,18 @@ create policy own_items on meal_items to calorie_app
         user_id = nullif(current_setting('app.user_id', true), '')::uuid
         and exists (select 1 from meals m where m.meal_id = meal_items.meal_id)
     );
+
+create table if not exists profiles (
+    user_id uuid primary key references users on delete cascade,
+    sex text not null,
+    age int not null,
+    height_cm double precision not null,
+    weight_kg double precision not null,
+    activity text not null,
+    goal text not null
+);
+grant select, insert, update, delete on profiles to calorie_app;
+alter table profiles enable row level security;
+drop policy if exists own_profile on profiles;
+create policy own_profile on profiles to calorie_app
+    using (user_id = nullif(current_setting('app.user_id', true), '')::uuid);

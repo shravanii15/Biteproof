@@ -92,5 +92,5 @@ In [Google Cloud Console](https://console.cloud.google.com/):
 | Sign-in button missing, or "origin is not allowed" | Wrong `GOOGLE_CLIENT_ID`, or the site address isn't in authorized origins |
 | "That didn't work" after choosing your account | Wrong `DATABASE_URL`; see **Logs** in Render |
 
-After a change to `schema.sql`, repeat step 3, then update `DATABASE_URL` in Render
-(each run sets a new app password).
+After a change to `schema.sql`, run step 3 with `--update` added. That applies the
+change and keeps the app's password, so Render needs no edits.

@@ -44,6 +44,12 @@ def connect(user_id: str | None = None):
         yield con
 
 
+def update_schema(admin_url: str) -> None:
+    """Apply new tables and policies. Leaves the app role and its password alone."""
+    with psycopg.connect(admin_url) as con:
+        con.execute(SCHEMA.read_text(encoding="utf-8"))
+
+
 def diagnose() -> str:
     """Why the database is unusable, in words that never include the settings."""
     url = database_url()
