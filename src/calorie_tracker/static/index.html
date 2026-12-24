@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0b12">
+  <title>nom · calorie tracker</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon-192.png">
+  <link rel="apple-touch-icon" href="/icon-192.png">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="blob one"></div><div class="blob two"></div>
+  <main id="app" aria-live="polite"></main>
+  <nav id="nav" hidden>
+    <button data-tab="today">🏠<span>Today</span></button>
+    <button data-tab="add" class="plus" aria-label="Add food">＋</button>
+    <button data-tab="me">✨<span>Me</span></button>
+  </nav>
+  <dialog id="sheet"></dialog>
+  <div id="toast" role="status"></div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
