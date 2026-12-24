@@ -1,30 +1,12 @@
 """Build the warehouse from a small real USDA sample and query it."""
-import os
-import subprocess
-import sys
-from pathlib import Path
-
 import duckdb
 import pytest
 
-from calorie_tracker.ingest import load
 from calorie_tracker.portions import convert_portion
 
-ROOT = Path(__file__).resolve().parents[1]
-
-
 @pytest.fixture(scope="module")
-def con(tmp_path_factory):
-    warehouse = tmp_path_factory.mktemp("wh") / "test.duckdb"
-    load(ROOT / "tests" / "fixtures", warehouse)
-    dbt = Path(sys.executable).with_name("dbt.exe" if os.name == "nt" else "dbt")
-    out = tmp_path_factory.mktemp("dbt")
-    subprocess.run(
-        [str(dbt), "build", "--project-dir", "dbt", "--profiles-dir", "dbt",
-         "--target-path", str(out / "target"), "--log-path", str(out / "logs")],
-        cwd=ROOT, env={**os.environ, "WAREHOUSE_PATH": str(warehouse)}, check=True,
-    )
-    with duckdb.connect(str(warehouse), read_only=True) as connection:
+def con(warehouse_path):
+    with duckdb.connect(str(warehouse_path), read_only=True) as connection:
         yield connection
 
 

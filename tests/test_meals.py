@@ -1,0 +1,88 @@
+"""Sign-in, meal logging and user isolation against a real Postgres.
+
+Set TEST_DATABASE_ADMIN_URL to a disposable database; its meal data is wiped.
+"""
+import os
+from urllib.parse import urlsplit, urlunsplit
+
+import psycopg
+import pytest
+from fastapi.testclient import TestClient
+
+from calorie_tracker import api, auth, db
+
+ADMIN_URL = os.environ.get("TEST_DATABASE_ADMIN_URL")
+pytestmark = pytest.mark.skipif(not ADMIN_URL, reason="TEST_DATABASE_ADMIN_URL is not set")
+RANGE = {"start": "2026-01-01T00:00:00Z", "end": "2027-01-01T00:00:00Z"}
+
+
+@pytest.fixture
+def client_for(warehouse_path, monkeypatch):
+    parts = urlsplit(ADMIN_URL)
+    app_url = urlunsplit(parts._replace(netloc=f"calorie_app:test-only@{parts.hostname}:{parts.port}"))
+    db.init_schema(ADMIN_URL, "test-only")
+    with psycopg.connect(ADMIN_URL) as con:
+        con.execute("truncate users cascade")
+    monkeypatch.setenv("DATABASE_URL", app_url)
+    monkeypatch.setenv("WAREHOUSE_PATH", str(warehouse_path))
+    monkeypatch.setattr(auth, "verify_google_token", lambda name: {"sub": name, "given_name": name})
+    api.warehouse.cache_clear()
+
+    def sign_in(name):
+        client = TestClient(api.app, base_url="https://testserver")
+        assert client.post("/api/auth/google", json={"credential": name}).status_code == 200
+        return client
+
+    yield sign_in
+    api.warehouse.cache_clear()
+
+
+def log_butter(client):
+    food = client.get("/api/foods", params={"q": "butter salted"}).json()[0]
+    item = {"food_id": food["food_id"], "amount": 2, "unit": "tbsp"}
+    response = client.post("/api/meals", json={"items": [item], "eaten_at": "2026-06-01T08:00:00Z"})
+    assert response.status_code == 201
+    return response.json()["meal_id"]
+
+
+def test_signed_out_requests_are_rejected(client_for):
+    anonymous = TestClient(api.app, base_url="https://testserver")
+    assert anonymous.get("/api/meals", params=RANGE).status_code == 401
+    assert anonymous.get("/api/foods", params={"q": "egg"}).status_code == 401
+
+
+def test_logged_meal_comes_back_with_usda_numbers(client_for):
+    client = client_for("asha")
+    log_butter(client)
+    item = client.get("/api/meals", params=RANGE).json()[0]["items"][0]
+    assert item["food_id"]
+    assert item["kcal"] == pytest.approx(717 * item["grams"] / 100, rel=0.05)
+
+
+def test_users_cannot_see_or_delete_each_others_meals(client_for):
+    asha, ben = client_for("asha"), client_for("ben")
+    meal_id = log_butter(asha)
+    assert ben.get("/api/meals", params=RANGE).json() == []
+    assert ben.delete(f"/api/meals/{meal_id}").status_code == 404
+    assert len(asha.get("/api/meals", params=RANGE).json()) == 1
+
+
+def test_database_blocks_reads_even_without_a_user_filter(client_for):
+    log_butter(client_for("asha"))
+    with db.connect() as con:
+        assert con.execute("select count(*) as n from meals").fetchone()["n"] == 0
+        assert con.execute("select count(*) as n from meal_items").fetchone()["n"] == 0
+
+
+def test_logout_and_account_deletion(client_for):
+    client = client_for("asha")
+    log_butter(client)
+    assert client.delete("/api/me").status_code == 204
+    with psycopg.connect(ADMIN_URL) as con:
+        assert con.execute("select count(*) from meals").fetchone()[0] == 0
+
+    client = client_for("ben")
+    token = client.cookies["session"]
+    client.post("/api/auth/logout")
+    client.cookies.set("session", token)
+    assert client.get("/api/me").status_code == 401

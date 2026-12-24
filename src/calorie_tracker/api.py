@@ -1,16 +1,262 @@
+import os
+import threading
+from datetime import datetime
+from functools import lru_cache
+from pathlib import Path
 from typing import Literal
+from uuid import UUID
 
-from fastapi import FastAPI
-from pydantic import BaseModel
+import duckdb
+from fastapi import Cookie, Depends, FastAPI, HTTPException, Query, Response
+from fastapi.staticfiles import StaticFiles
+from pydantic import AwareDatetime, BaseModel, Field
+
+from calorie_tracker import auth, db
+from calorie_tracker.portions import MASS_GRAMS, VOLUME_ML, convert_portion
+from calorie_tracker.search import FoodIndex
+
+MACROS = ("kcal", "protein_g", "carbs_g", "fat_g", "fiber_g")
+STATIC = Path(__file__).with_name("static")
+
+app = FastAPI(title="Grounded calorie tracker")
+
+
+class Warehouse:
+    def __init__(self, path: str):
+        self.con = duckdb.connect(path, read_only=True)
+        self.index = FoodIndex(self.con)
+        self.lock = threading.Lock()  # one DuckDB connection, many request threads
+
+
+@lru_cache
+def warehouse() -> Warehouse:
+    return Warehouse(os.environ.get("WAREHOUSE_PATH", "data/warehouse.duckdb"))
 
 
 class Health(BaseModel):
     status: Literal["ok"] = "ok"
 
 
-app = FastAPI(title="Grounded calorie tracker")
+class Config(BaseModel):
+    google_client_id: str | None
+
+
+class SignIn(BaseModel):
+    credential: str
+
+
+class Me(BaseModel):
+    name: str
+
+
+class Nutrients(BaseModel):
+    kcal: float
+    protein_g: float
+    carbs_g: float
+    fat_g: float
+    fiber_g: float | None  # null when USDA has no value
+
+
+class FoodResult(Nutrients):
+    """Values are per 100 g."""
+
+    food_id: int
+    name: str
+    data_type: str
+    score: float
+
+
+class Portion(BaseModel):
+    unit: str
+    label: str
+    grams: float
+
+
+class ItemIn(BaseModel):
+    food_id: int
+    amount: float = Field(gt=0, le=10000)
+    unit: str = Field(min_length=1, max_length=200)
+    match_score: float | None = Field(default=None, ge=0, le=1)
+
+
+class MealIn(BaseModel):
+    items: list[ItemIn] = Field(min_length=1, max_length=50)
+    eaten_at: AwareDatetime | None = None
+
+
+class Item(Nutrients):
+    food_id: int
+    name: str
+    amount: float
+    unit: str
+    grams: float
+    grams_low: float
+    grams_high: float
+    confidence: str
+
+
+class Meal(BaseModel):
+    meal_id: UUID
+    eaten_at: datetime
+    items: list[Item]
 
 
 @app.get("/health")
 def health() -> Health:
     return Health()
+
+
+@app.get("/api/config")
+def config() -> Config:
+    return Config(google_client_id=os.environ.get("GOOGLE_CLIENT_ID"))
+
+
+@app.post("/api/auth/google")
+def sign_in(body: SignIn, response: Response) -> Me:
+    claims = auth.verify_google_token(body.credential)
+    token = auth.start_session(claims)
+    response.set_cookie(
+        auth.COOKIE, token, max_age=int(auth.SESSION_LIFE.total_seconds()),
+        httponly=True, secure=True, samesite="lax",
+    )
+    return Me(name=claims.get("given_name") or claims.get("name") or "friend")
+
+
+@app.post("/api/auth/logout", status_code=204)
+def sign_out(response: Response, session: str | None = Cookie(default=None)) -> None:
+    if session:
+        auth.end_session(session)
+    response.delete_cookie(auth.COOKIE)
+
+
+@app.get("/api/me")
+def me(user: dict = Depends(auth.current_user)) -> Me:
+    return Me(name=user["name"])
+
+
+@app.delete("/api/me", status_code=204)
+def delete_account(response: Response, user: dict = Depends(auth.current_user)) -> None:
+    with db.connect(user["user_id"]) as con:
+        con.execute("delete from users where user_id = %s", [user["user_id"]])
+    response.delete_cookie(auth.COOKIE)
+
+
+@app.get("/api/foods")
+def search_foods(
+    q: str = Query(min_length=1, max_length=100), user: dict = Depends(auth.current_user)
+) -> list[FoodResult]:
+    return [
+        FoodResult(
+            food_id=m.food.food_id, name=m.food.name, data_type=m.food.data_type, score=m.score,
+            **{k: getattr(m.food, k) for k in MACROS},
+        )
+        for m in warehouse().index.search(q, limit=20)
+    ]
+
+
+@app.get("/api/foods/{food_id}/portions")
+def food_portions(food_id: int, user: dict = Depends(auth.current_user)) -> list[Portion]:
+    store = warehouse()
+    if food_id not in store.index.foods:
+        raise HTTPException(404, "Unknown food")
+    with store.lock:
+        rows = store.con.execute(
+            "select unit, description, grams from portions where food_id = ? order by portion_id",
+            [food_id],
+        ).fetchall()
+    # `unit` is what to send back when logging; "other" portions are sent by their description
+    portions = [
+        Portion(unit=description if unit == "other" else unit, label=description, grams=grams)
+        for unit, description, grams in rows
+    ]
+    return portions + [Portion(unit="g", label="grams", grams=1)]
+
+
+def _convert(item: ItemIn):
+    store = warehouse()
+    if item.food_id not in store.index.foods:
+        raise HTTPException(422, f"Unknown food {item.food_id}")
+    with store.lock:
+        result = convert_portion(store.con, item.food_id, item.amount, item.unit)
+        if result is None and item.unit not in MASS_GRAMS | VOLUME_ML:
+            row = store.con.execute(
+                "select grams from portions where food_id = ? and description = ? limit 1",
+                [item.food_id, item.unit],
+            ).fetchone()
+            if row:
+                grams = item.amount * row[0]
+                return grams, grams, grams
+    if result is None:
+        raise HTTPException(422, f"Cannot convert '{item.unit}' for food {item.food_id}")
+    return result.grams, result.low, result.high
+
+
+def _confidence(grams: float, low: float, high: float) -> str:
+    """How much the USDA portion sizes disagree."""
+    spread = (high - low) / grams
+    return "high" if spread <= 0.1 else "medium" if spread <= 0.5 else "low"
+
+
+@app.post("/api/meals", status_code=201)
+def log_meal(body: MealIn, user: dict = Depends(auth.current_user)) -> dict[str, UUID]:
+    converted = [(item, _convert(item)) for item in body.items]
+    with db.connect(user["user_id"]) as con:
+        meal_id = con.execute(
+            """insert into meals (user_id, eaten_at, source)
+               values (%s, coalesce(%s, now()), 'search') returning meal_id""",
+            [user["user_id"], body.eaten_at],
+        ).fetchone()["meal_id"]
+        for item, (grams, low, high) in converted:
+            con.execute(
+                """insert into meal_items (meal_id, user_id, food_id, amount, unit, grams,
+                       grams_low, grams_high, match_score, confidence)
+                   values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+                [meal_id, user["user_id"], item.food_id, item.amount, item.unit, grams,
+                 low, high, item.match_score, _confidence(grams, low, high)],
+            )
+    return {"meal_id": meal_id}
+
+
+@app.get("/api/meals")
+def list_meals(
+    start: AwareDatetime, end: AwareDatetime, user: dict = Depends(auth.current_user)
+) -> list[Meal]:
+    with db.connect(user["user_id"]) as con:
+        rows = con.execute(
+            """select m.meal_id, m.eaten_at, i.food_id, i.amount, i.unit, i.grams,
+                      i.grams_low, i.grams_high, i.confidence
+               from meals m join meal_items i using (meal_id)
+               where m.user_id = %s and m.eaten_at >= %s and m.eaten_at < %s
+               order by m.eaten_at desc, i.item_id""",
+            [user["user_id"], start, end],
+        ).fetchall()
+    foods = warehouse().index.foods
+    meals: dict[UUID, Meal] = {}
+    for row in rows:
+        meal = meals.setdefault(
+            row["meal_id"], Meal(meal_id=row["meal_id"], eaten_at=row["eaten_at"], items=[])
+        )
+        food = foods.get(row["food_id"])
+        if food is None:  # dropped by a later USDA release
+            continue
+        nutrients = {
+            k: None if getattr(food, k) is None else getattr(food, k) * row["grams"] / 100
+            for k in MACROS
+        }
+        fields = {k: row[k] for k in ("food_id", "amount", "unit", "grams", "grams_low", "grams_high", "confidence")}
+        meal.items.append(Item(name=food.name, **fields, **nutrients))
+    return list(meals.values())
+
+
+@app.delete("/api/meals/{meal_id}", status_code=204)
+def delete_meal(meal_id: UUID, user: dict = Depends(auth.current_user)) -> None:
+    with db.connect(user["user_id"]) as con:
+        deleted = con.execute(
+            "delete from meals where meal_id = %s and user_id = %s", [meal_id, user["user_id"]]
+        ).rowcount
+    if not deleted:
+        raise HTTPException(404, "Meal not found")
+
+
+if STATIC.is_dir():
+    app.mount("/", StaticFiles(directory=STATIC, html=True), name="static")
