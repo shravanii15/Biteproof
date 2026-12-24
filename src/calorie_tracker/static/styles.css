@@ -74,10 +74,6 @@ dialog > p { margin: 12px 0; text-align: center; }
 .big { font-size: 2.2rem; }
 .banner { width: 100%; display: flex; gap: 14px; align-items: center; text-align: left; margin-top: 18px; padding: 18px; border-radius: 24px; color: #111; background: linear-gradient(110deg, var(--pink), var(--violet) 55%, var(--sky)); }
 .banner div { font-size: .85rem; }
-.week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; align-items: end; text-align: center; }
-.week div { display: grid; justify-items: center; gap: 6px; }
-.week i { width: 100%; max-width: 26px; border-radius: 10px; background: linear-gradient(var(--lime), var(--sky)); }
-.week small, .week span { font-size: .7rem; color: var(--dim); }
 .scanning { text-align: center; margin-top: 16px; }
 .scanning .big { display: inline-block; animation: pulse 1s ease-in-out infinite alternate; }
 .meal p { margin-top: 8px; }
@@ -156,7 +152,7 @@ h1 { font-weight: 850; }
 :root[data-theme="chaos"] body::after { content: "✦ 💿 ⭐ 🦋 ✦"; position: fixed; inset: 30% -8px auto; display: flex; justify-content: space-between; word-spacing: 82vw; font-size: 2rem; pointer-events: none; animation: bob 3s ease-in-out infinite alternate; z-index: -1; }
 :root[data-theme="chaos"] :is(.card, .pill, .hero-card, .tile, .banner, .cta, .search, nav, dialog, .step, .choice) { border: 3px solid #17102b; box-shadow: 5px 5px 0 #17102b; backdrop-filter: none; }
 :root[data-theme="chaos"] .pill { box-shadow: 3px 3px 0 #17102b; }
-:root[data-theme="chaos"] .card:not(.food, .setup, .week) { border-radius: 16px; background: linear-gradient(90deg, #ff5fc4, #8f6bff, #4de1ff) top / 100% 12px no-repeat, #fff; padding-top: 26px; }
+:root[data-theme="chaos"] .card:not(.food, .setup) { border-radius: 16px; background: linear-gradient(90deg, #ff5fc4, #8f6bff, #4de1ff) top / 100% 12px no-repeat, #fff; padding-top: 26px; }
 :root[data-theme="chaos"] .quick { padding: 2px 6px 8px 2px; }
 :root[data-theme="chaos"] .hero-card { background: linear-gradient(115deg, #b8ffe0, #c9e4ff 30%, #e9c8ff 55%, #ffc8e8 75%, #fff3a8); background-size: 220% 220%; border-radius: 26px; transform: rotate(-1.2deg); }
 :root[data-theme="chaos"] .tile:nth-child(1) { transform: rotate(-5deg); }
@@ -271,3 +267,38 @@ h2 { font-size: 1.55rem; }
 :root[data-theme="chaos"] .wordmark .brand { font-family: "Syne", var(--body); font-weight: 800; font-size: 3rem; }
 .facts { display: grid; gap: 10px; }
 .facts strong { text-align: right; }
+
+.craving { margin-top: 12px; background: linear-gradient(110deg, var(--lime), var(--sky)); color: #111; }
+.receiptbtn { display: block; width: 100%; margin-bottom: 12px; font-weight: 800; }
+.receipt { display: block; width: 100%; margin: 12px 0; border-radius: 8px; box-shadow: 0 12px 34px rgba(0,0,0,.35); animation: print .9s ease both; }
+@keyframes print { from { clip-path: inset(0 0 100% 0); transform: translateY(-20px); } to { clip-path: inset(0 0 0 0); } }
+.verdict { text-align: center; }
+.verdict h2 { margin: 8px 0; font-size: 2.4rem; }
+.verdict .row { justify-content: center; margin-top: 12px; }
+.verdict .pill { background: #14121f; color: #fff; border-color: #14121f; }
+
+/* month calendar */
+.date { font-size: .82rem; color: var(--dim); font-weight: 700; margin-top: 2px; }
+.cal { padding: 14px 10px; }
+.cal .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin: 12px 0; text-align: center; }
+.day { min-width: 0; height: 46px; padding: 0; border-radius: 13px; display: grid; place-content: center; border: 1px solid transparent; }
+.day b { font-size: .85rem; line-height: 1.1; }
+.day small { font-size: .6rem; font-weight: 800; }
+.day:disabled { opacity: .3; cursor: default; }
+.day.logged, .day.within, .cal i.within { background: #6ff0b5; color: #10231b; }
+.day.above, .cal i.above { background: #ffb86b; color: #2b1a08; }
+.day.picked { border: 2px solid var(--text); }
+.legend { display: flex; align-items: center; gap: 6px; }
+.cal i { width: 12px; height: 12px; border-radius: 4px; display: inline-block; margin-left: 8px; }
+:root[data-theme="chaos"] .date { background: #fff; color: #17102b; border-radius: 8px; width: fit-content; padding: 2px 8px; }
+
+/* no zoom on an accidental double tap; pinch zoom still works */
+html { touch-action: manipulation; }
+/* iPhones also zoom into any field with text smaller than 16px */
+input, select, textarea { font-size: max(16px, 1em); }
+
+/* first-time tour */
+.tour { position: fixed; inset: 0; z-index: 30; }
+.hole { position: fixed; border-radius: 26px; box-shadow: 0 0 0 200vmax rgba(5,5,12,.76); border: 2px solid #c8ff4d; transition: all .3s; }
+.tourcard { position: fixed; left: 50%; transform: translateX(-50%); width: min(440px, calc(100% - 28px)); background: var(--sheet); display: grid; gap: 8px; }
+.tourcard h2 { margin: 0; justify-self: start; }

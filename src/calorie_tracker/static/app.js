@@ -180,7 +180,49 @@ function home() {
   nav.hidden = false;
   dayOffset = 0;
   // opened by tapping a reminder
-  show(location.search === "?add" ? "add" : "today");
+  if (location.search === "?add") return show("add");
+  tab = "today";
+  markTab();
+  showToday().then(() => localStorage.getItem("toured") || tour());
+}
+
+// A first-time walk through the app: spotlight one thing at a time.
+function tour() {
+  const steps = [
+    [".hero-card", "Your day", "What you have left today. Every meal you log counts against it."],
+    ["nav .plus", "Log food", "Snap your plate or search by name. Save dishes you cook as recipes."],
+    [".craving", "Can I have it?", "Name a craving and see how much of it fits."],
+    ["nav [data-tab=menu]", "Menu X-Ray", "Eating out? Photograph the menu to see what's in each dish."],
+    [".cal", "Your progress", "Every day on a calendar. Tap one to see its meals."],
+    ["nav [data-tab=me]", "Make it yours", "Change your goal or theme, and wake Bitey for reminders."],
+  ].filter(([selector]) => document.querySelector(selector));
+  const hole = h("div", { className: "hole" });
+  const card = h("div", { className: "card tourcard", role: "dialog", ariaLabel: "App tour" });
+  const overlay = h("div", { className: "tour" }, hole, card);
+  const end = () => {
+    localStorage.setItem("toured", "1");
+    overlay.remove();
+    scrollTo(0, 0);
+  };
+  const go = (n) => {
+    const [selector, title, text] = steps[n];
+    const target = document.querySelector(selector);
+    if (!target) return end(); // the screen changed underneath
+    target.scrollIntoView({ block: "center", behavior: "instant" });
+    const box = target.getBoundingClientRect();
+    Object.assign(hole.style, { left: `${box.left - 6}px`, top: `${box.top - 6}px`, width: `${box.width + 12}px`, height: `${box.height + 12}px` });
+    // the card goes on whichever side of the spotlight has room
+    const below = box.top + box.height / 2 < innerHeight / 2;
+    card.style.top = below ? "auto" : "calc(env(safe-area-inset-top) + 16px)";
+    card.style.bottom = below ? "calc(env(safe-area-inset-bottom) + 100px)" : "auto";
+    const next = h("button", { className: "cta", onclick: () => (n + 1 < steps.length ? go(n + 1) : end()) }, n + 1 < steps.length ? "Next →" : "Let's go 🎉");
+    card.replaceChildren(
+      h("div", { className: "row" }, h("span", { className: "dim" }, `${n + 1} of ${steps.length}`), h("button", { className: "dim", onclick: end }, "Skip tour")),
+      h("h2", {}, title), h("p", {}, text), next);
+    next.focus({ preventScroll: true });
+  };
+  document.body.append(overlay);
+  go(0);
 }
 
 const GOAL_NAMES = {
@@ -413,13 +455,17 @@ async function showToday() {
 
   app.replaceChildren(
     h("header", { className: "row" },
-      h("div", {}, h("div", { className: "dim" }, `${hello} ${userName} ${wave}`), h("h1", {}, title)),
+      h("div", {}, h("div", { className: "dim" }, `${hello} ${userName} ${wave}`), h("h1", {}, title),
+        h("div", { className: "date" }, start.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" }))),
       h("div", {},
         h("button", { className: "pill", ariaLabel: "Previous day", onclick: () => move(-1) }, "‹"), " ",
         h("button", { className: "pill", ariaLabel: "Next day", disabled: dayOffset === 0, onclick: () => move(1) }, "›"))),
     hero,
     targets ? "" : h("button", { className: "card setup", onclick: () => quiz() }, "🎯 Take the 30-second quiz to get your daily number →"),
     snapButton(),
+    h("button", { className: "banner craving", onclick: showCraving },
+      h("span", { className: "big" }, "🤤"),
+      h("span", {}, h("strong", {}, "Can I have it?"), h("div", {}, "Name a craving, see how much fits today"))),
     h("div", { className: "macros" }, [["protein_g", "💪"], ["carbs_g", "⚡"], ["fat_g", "🥑"]].map(([key, icon]) =>
       h("div", { className: `tile ${key}` }, h("span", {}, icon), h("b", {}, `${Math.round(total(key))}g`),
         h("small", {}, targets ? `of ${targets[key]}g ${LABELS[key].toLowerCase()}` : LABELS[key])))),
@@ -429,30 +475,61 @@ async function showToday() {
       h("span", { className: "big" }, "📸"),
       h("span", {}, h("strong", {}, "Eating out?"), h("div", {}, "Scan the menu, see what's in every dish"))),
     installButton() || "",
-    h("h2", {}, "Last 7 days"),
-    weekChart(week, start),
+    h("h2", {}, "Your progress"),
+    calendar(start, targets),
     h("h2", {}, "Your meals"),
+    meals.length ? h("button", { className: "pill receiptbtn", onclick: () => showReceipt(meals, start, targets) }, "🧾 Print my Bite Receipt") : "",
     ...(meals.length ? meals.map(mealCard)
       : [h("div", { className: "card dim" }, "Nothing here yet. Tap ＋ and feed the tracker 🍜")]),
   );
   countUp(number, targets ? Math.abs(left) : eaten);
 }
 
-function weekChart(meals, lastDay) {
-  const days = [...Array(7)].map((_, n) => {
-    const day = new Date(lastDay);
-    day.setDate(day.getDate() - (6 - n));
-    const kcal = meals.filter((m) => new Date(m.eaten_at).toDateString() === day.toDateString())
-      .flatMap((m) => m.items).reduce((sum, i) => sum + i.kcal, 0);
-    return { day, kcal };
-  });
-  const top = Math.max(...days.map((d) => d.kcal), 1);
-  return h("div", { className: "card week" }, days.map(({ day, kcal }) => {
-    const bar = h("i");
-    bar.style.height = `${Math.round((kcal / top) * 90) + 3}px`;
-    return h("div", {}, h("small", {}, kcal ? String(Math.round(kcal)) : ""), bar,
-      h("span", {}, day.toLocaleDateString(undefined, { weekday: "narrow" })));
-  }));
+// A month of days, each with what was eaten. Tap a day to see its meals.
+function calendar(selected, targets) {
+  const box = h("div", { className: "card cal" });
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  let month = new Date(selected.getFullYear(), selected.getMonth(), 1);
+
+  const draw = async () => {
+    const next = new Date(month.getFullYear(), month.getMonth() + 1, 1);
+    const shown = month;
+    const meals = await api(`/api/meals?start=${month.toISOString()}&end=${next.toISOString()}`).catch(() => []);
+    if (shown !== month) return; // the user has already moved on
+    const eaten = new Map();
+    for (const meal of meals) {
+      const key = new Date(meal.eaten_at).getDate();
+      eaten.set(key, (eaten.get(key) || 0) + meal.items.reduce((sum, i) => sum + i.kcal, 0));
+    }
+    const length = new Date(next - 1).getDate();
+    const cells = [...Array((month.getDay() + 6) % 7)].map(() => h("span")); // weeks start on Monday
+    for (let n = 1; n <= length; n += 1) {
+      const day = new Date(month.getFullYear(), month.getMonth(), n);
+      const kcal = Math.round(eaten.get(n) || 0);
+      const state = !kcal ? "" : !targets ? "logged" : kcal <= targets.kcal * 1.05 ? "within" : "above";
+      const cell = h("button", { className: `day ${state}`, disabled: day > today,
+        ariaLabel: `${day.toDateString()}${kcal ? `, ${kcal} kcal` : ", nothing logged"}`,
+        onclick: () => { dayOffset = Math.round((day - today) / 86400000); showToday().then(() => scrollTo({ top: 0, behavior: "smooth" })); } },
+        h("b", {}, String(n)), h("small", {}, kcal ? String(kcal) : ""));
+      if (day.getTime() === selected.getTime()) cell.classList.add("picked");
+      cells.push(cell);
+    }
+    const move = (step) => { month = new Date(month.getFullYear(), month.getMonth() + step, 1); draw(); };
+    const logged = [...eaten.values()];
+    box.replaceChildren(
+      h("div", { className: "row" },
+        h("button", { className: "pill", ariaLabel: "Previous month", onclick: () => move(-1) }, "‹"),
+        h("strong", {}, month.toLocaleDateString(undefined, { month: "long", year: "numeric" })),
+        h("button", { className: "pill", ariaLabel: "Next month", disabled: next > today, onclick: () => move(1) }, "›")),
+      h("div", { className: "grid" }, ["M", "T", "W", "T", "F", "S", "S"].map((d) => h("span", { className: "dim" }, d)), cells),
+      h("p", { className: "dim" }, logged.length
+        ? `${logged.length} day${logged.length > 1 ? "s" : ""} logged · ${Math.round(logged.reduce((a, b) => a + b, 0) / logged.length)} kcal on an average logged day`
+        : "Nothing logged this month yet."),
+      targets && logged.length ? h("p", { className: "dim legend" }, h("i", { className: "within" }), "within goal", h("i", { className: "above" }), "above goal") : "");
+  };
+  draw();
+  return box;
 }
 
 // phone photos are large; shrink before uploading
@@ -607,11 +684,11 @@ async function logDish(dish, button) {
   celebrate();
 }
 
-function snapButton() {
+function snapButton(label = "📸 Snap my plate") {
   const input = h("input", { type: "file", accept: "image/*", hidden: true });
   input.onchange = () => input.files[0] && scanPlate(input.files[0]);
   return h("div", {}, input,
-    h("button", { className: "cta snap", onclick: () => input.click() }, "📸 Snap my plate"));
+    h("button", { className: "cta snap", onclick: () => input.click() }, label));
 }
 
 async function scanPlate(file) {
@@ -745,11 +822,181 @@ function budgetLine(kcal) {
     leftToday().then((left) => {
       if (!left) return;
       const after = left.kcal - Math.round(value);
-      line.textContent = after >= 0 ? `🎯 After this: ${after} kcal left today` : `🎯 This takes you ${-after} kcal past today's goal`;
+      const share = left.kcal > 0 ? Math.floor((left.kcal / value) * 100) : 0;
+      line.textContent = after >= 0 ? `🎯 After this: ${after} kcal left today`
+        : `🎯 This is ${-after} kcal past today's goal${share >= 5 ? `. About ${share}% of it fits` : ""}`;
     }).catch(() => {});
   };
   if (kcal !== undefined) line.show(kcal);
   return line;
+}
+
+// "Can I have it?": name a craving, see how much of it fits in what's left today
+function showCraving() {
+  tab = "craving";
+  markTab();
+  const results = h("div");
+  const answer = h("div");
+  const input = h("input", { className: "search", type: "search", placeholder: "pizza, ice cream, samosa… 🤤", ariaLabel: "What are you craving?", maxLength: 100 });
+  let timer;
+  input.oninput = () => {
+    clearTimeout(timer);
+    answer.replaceChildren();
+    timer = setTimeout(async () => {
+      const query = input.value.trim();
+      const foods = query ? await api(`/api/foods?q=${encodeURIComponent(query)}`) : [];
+      if (query !== input.value.trim()) return;
+      results.replaceChildren(...foods.slice(0, 8).map((food) =>
+        h("button", { className: "card food", onclick: () => { results.replaceChildren(); verdict(answer, food); } },
+          h("span", { className: "face" }, emojiFor(food.name)), h("span", { className: "grow" }, food.name))));
+      if (query && !foods.length) results.replaceChildren(h("p", { className: "dim" }, "No match. Try a simpler word."));
+    }, 250);
+  };
+  app.replaceChildren(h("h1", {}, "Can I ", h("span", { className: "grad" }, "have it?")),
+    h("p", { className: "dim" }, "Search the craving, or snap it while it's in front of you."),
+    input, snapButton("📸 Snap the craving"), answer, results);
+  input.focus();
+}
+
+async function verdict(box, food) {
+  const [portions, left] = await Promise.all([api(`/api/foods/${food.food_id}/portions`), leftToday()]);
+  if (!box.isConnected) return;
+  if (!left) {
+    return box.replaceChildren(h("button", { className: "card setup", onclick: () => quiz() }, "Take the quiz first, so I know your budget →"));
+  }
+  // slices and pieces first: they are how people think about a craving
+  const natural = (p) => (/slice|piece|scoop|cookie|bar/i.test(p.label) ? 0 : 1);
+  const sizes = portions.filter((p) => p.unit !== "g").sort((a, b) => natural(a) - natural(b));
+  if (!sizes.length) sizes.push({ unit: "g", label: "100 grams", grams: 100, step: 100 });
+  let size = sizes[0];
+  const card = h("div", { className: "hero-card verdict" });
+  const amountOf = (count) => (size.unit === "g" ? count * 100 : count);
+  const draw = () => {
+    const each = (food.kcal * size.grams) / 100;
+    // rounded down to a half, so the answer never overshoots the budget
+    const fits = each ? Math.floor((Math.max(left.kcal, 0) / each) * 2) / 2 : 10;
+    const unit = friendly(size.label);
+    const [headline, detail] = left.kcal <= 0
+      ? ["Today's budget is used", `Still hungry? Eat. One ${unit} is ${Math.round(each)} kcal.`]
+      : fits >= 1
+        ? ["Yes! 🎉", `${fits >= 10 ? "10 or more" : fits} × ${unit} fits in your ${left.kcal} kcal left.`]
+        : fits > 0
+          ? ["A half fits 🤏", `Half of ${unit} fits in your ${left.kcal} kcal left.`]
+          : ["A few bites 🤏", `About ${Math.floor((left.kcal / each) * size.grams)} g fits in your ${left.kcal} kcal left.`];
+    const have = async (count) => {
+      await api("/api/meals", { method: "POST", body: { items: [{ food_id: food.food_id, amount: amountOf(count), unit: size.unit }], name: food.name.slice(0, 80) } });
+      dayOffset = 0;
+      toast("Logged ✅");
+      show("today");
+      celebrate();
+    };
+    card.replaceChildren(
+      h("p", {}, food.name), h("h2", {}, headline), h("p", {}, detail),
+      h("p", {}, `${unit} · ${Math.round(size.grams)} g · ${Math.round(each)} kcal`),
+      h("div", { className: "row" },
+        h("button", { className: "pill", onclick: () => have(0.5) }, "Log half"),
+        h("button", { className: "pill", onclick: () => have(1) }, "Log one")));
+  };
+  const chips = sizes.length > 1 ? h("div", { className: "chips" }, sizes.map((option) => {
+    const chip = h("button", { className: option === size ? "pill on" : "pill" }, friendly(option.label));
+    chip.onclick = () => {
+      size = option;
+      for (const other of chips.children) other.classList.toggle("on", other === chip);
+      draw();
+    };
+    return chip;
+  })) : "";
+  draw();
+  box.replaceChildren(card, chips, h("p", { className: "note" }, proofButton(food.food_id, size.grams)));
+  box.querySelector(".proof").onclick = () => showProof(food.food_id, size.grams);
+}
+
+// The day as a shop receipt, drawn as an image so it can be shared.
+// It carries meals and the day's budget only: no name, weight or other body details.
+async function drawReceipt(meals, day, targets) {
+  const ordered = [...meals].reverse();
+  const sum = (items) => Math.round(items.reduce((s, i) => s + i.kcal, 0));
+  const total = sum(ordered.flatMap((m) => m.items));
+  const width = 720;
+  const height = 560 + ordered.length * 92 + (targets ? 100 : 0);
+  const canvas = h("canvas", { width, height });
+  const c = canvas.getContext("2d");
+  await document.fonts.load('italic 72px "Instrument Serif"').catch(() => {});
+  c.fillStyle = "#fffdf6";
+  c.fillRect(0, 0, width, height);
+  // torn edges
+  c.fillStyle = "#14121f";
+  for (let x = 0; x <= width; x += 36) {
+    for (const [y, tip] of [[0, 18], [height, height - 18]]) {
+      c.beginPath();
+      c.moveTo(x - 18, y);
+      c.lineTo(x, tip);
+      c.lineTo(x + 18, y);
+      c.fill();
+    }
+  }
+  const text = (value, x, y, size = 28, align = "left", weight = "") => {
+    c.font = `${weight} ${size}px ui-monospace, "SF Mono", Menlo, Consolas, monospace`;
+    c.textAlign = align;
+    c.fillStyle = "#14121f";
+    c.fillText(value, x, y);
+  };
+  const rule = (y) => text("-".repeat(40), width / 2, y, 26, "center");
+  c.font = 'italic 76px "Instrument Serif", Georgia, serif';
+  c.textAlign = "center";
+  c.fillStyle = "#14121f";
+  c.fillText("biteproof", width / 2, 115);
+  text(day.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" }).toUpperCase(), width / 2, 165, 24, "center");
+  rule(210);
+  let y = 265;
+  for (const meal of ordered) {
+    let title = (meal.name || mealTitle(meal.items)).toUpperCase();
+    c.font = "bold 28px ui-monospace, Menlo, Consolas, monospace";
+    while (c.measureText(title).width > 470 && title.length > 4) title = `${title.slice(0, -2)}…`;
+    text(title, 50, y, 28, "left", "bold");
+    text(String(sum(meal.items)), width - 50, y, 28, "right", "bold");
+    const ids = meal.items.slice(0, 4).map((i) => `#${i.food_id}`).join(" ");
+    text(`usda ${ids}${meal.items.length > 4 ? " …" : ""}`, 50, y + 34, 20);
+    y += 92;
+  }
+  rule(y);
+  const line = (label, value, size) => {
+    y += 52;
+    text(label, 50, y, size, "left", "bold");
+    text(value, width - 50, y, size, "right", "bold");
+  };
+  line("TOTAL KCAL", String(total), 36);
+  if (targets) {
+    line("BUDGET", String(targets.kcal), 28);
+    line(total <= targets.kcal ? "CHANGE DUE" : "EXTRA", String(Math.abs(targets.kcal - total)), 28);
+  }
+  y += 70;
+  text("every item traced to USDA ✓", width / 2, y, 24, "center");
+  y += 35;
+  c.fillStyle = "#14121f";
+  for (let x = 160, n = 0; x < width - 160; n += 1) {
+    const bar = 3 + ((total + n * 7) % 3) * 3;
+    c.fillRect(x, y, bar, 70);
+    x += bar + 5;
+  }
+  text("biteproof.onrender.com", width / 2, y + 115, 22, "center");
+  return canvas;
+}
+
+async function showReceipt(meals, day, targets) {
+  const canvas = await drawReceipt(meals, day, targets);
+  const blob = await new Promise((done) => canvas.toBlob(done, "image/png"));
+  const file = new File([blob], "bite-receipt.png", { type: "image/png" });
+  const url = URL.createObjectURL(blob);
+  const canShare = navigator.canShare?.({ files: [file] });
+  const send = canShare
+    ? h("button", { className: "cta", onclick: () => navigator.share({ files: [file] }).catch(() => {}) }, "Share it ↗")
+    : h("a", { className: "cta linkcta", href: url, download: file.name }, "Save image ⬇");
+  sheet.replaceChildren(
+    h("div", { className: "row" }, h("h2", {}, "Bite Receipt"), h("button", { ariaLabel: "Close", onclick: () => sheet.close() }, "✕")),
+    h("img", { className: "receipt", src: url, alt: "Your meals for the day as a receipt" }), send);
+  sheet.onclose = () => { URL.revokeObjectURL(url); sheet.onclose = null; };
+  sheet.showModal();
 }
 
 function showAdd(initial = "") {
@@ -1028,6 +1275,7 @@ function showMe() {
     h("div", { className: "card" }, h("p", {}, "Your meals are private to your account. ", h("a", { href: "/privacy.html", className: "link" }, "Privacy policy")),
       h("p", { className: "dim" }, "Nutrition data: USDA FoodData Central. This app gives estimates, not medical advice.")),
     installButton(),
+    h("p", {}, h("button", { className: "pill", onclick: () => { localStorage.removeItem("toured"); home(); } }, "👀 Replay the tour")),
     h("h2", {}, "Account"),
     h("button", { className: "cta", onclick: signOut }, "Sign out"),
     h("p", {}, h("button", { className: "dim", onclick: erase }, "Delete my account and data")),
