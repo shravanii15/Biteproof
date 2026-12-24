@@ -94,6 +94,7 @@ class MealIn(BaseModel):
 class MenuPhoto(BaseModel):
     mime_type: Literal["image/jpeg", "image/png", "image/webp"]
     data: str = Field(min_length=100, max_length=6_000_000)  # base64
+    more: list[str] = Field(default=[], max_length=3)  # further pages, same type
 
 
 class Item(Nutrients):
@@ -214,6 +215,17 @@ def search_foods(
     ]
 
 
+@app.get("/api/foods/{food_id}")
+def food_detail(food_id: int, user: dict = Depends(auth.current_user)) -> FoodResult:
+    food = warehouse().index.foods.get(food_id)
+    if food is None:
+        raise HTTPException(404, "Unknown food")
+    return FoodResult(
+        food_id=food.food_id, name=food.name, data_type=food.data_type, score=1,
+        **{k: getattr(food, k) for k in MACROS},
+    )
+
+
 @app.get("/api/foods/{food_id}/portions")
 def food_portions(food_id: int, user: dict = Depends(auth.current_user)) -> list[Portion]:
     store = warehouse()
@@ -271,7 +283,9 @@ def _scan(photo: MenuPhoto, user: dict, prompt: str) -> dict:
         raise HTTPException(429, f"You've used your {SCANS_PER_DAY} photo scans for today")
     _scans[key] = _scans.get(key, 0) + 1
     try:
-        dishes = menu.analyze(warehouse().index, (photo.mime_type, photo.data), prompt)
+        dishes = menu.analyze(
+            warehouse().index, [(photo.mime_type, d) for d in [photo.data, *photo.more]], prompt
+        )
     except gemini.AIUnavailable as error:
         _scans[key] -= 1
         raise HTTPException(503, str(error)) from None

@@ -50,3 +50,29 @@ def test_missing_key_is_reported(monkeypatch):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     with pytest.raises(gemini.AIUnavailable):
         gemini.generate_json("hi", {})
+
+
+def test_hidden_extra_question_is_grounded(monkeypatch, index):
+    butter = index.search("butter salted", 1)[0].food
+    dish = {
+        "name": "Plate", "description": "", "uncertainty": "fat", "tip": "", "ingredients": [],
+        "question": "Cooked in butter?",
+        "options": [{"label": "No", "food": "", "grams": 0},
+                    {"label": "A little", "food": "butter salted", "grams": 5},
+                    {"label": "Magic", "food": "unobtainium", "grams": 5}],
+    }
+    replies = iter([{"dishes": [dish]},
+                    {"picks": [{"query": "butter salted", "food_id": butter.food_id}]}])
+    monkeypatch.setattr(gemini, "generate_json", lambda *a, **k: next(replies))
+    [result] = menu.analyze(index, [("image/jpeg", "x")], menu.PLATE_PROMPT)
+    options = result["question"]["options"]
+    assert [o["label"] for o in options] == ["No", "A little"]
+    assert options[0]["item"] is None
+    assert options[1]["item"]["food_id"] == butter.food_id
+
+
+def test_liquids_and_dough_are_searched_as_what_they_are():
+    assert menu.search_terms("chicken broth") == "soup chicken broth ready to serve"
+    assert menu.search_terms("beef stock") == "soup beef broth ready to serve"
+    assert menu.search_terms("pizza dough") == "bread french or vienna"
+    assert menu.search_terms("chicken breast grilled") == "chicken breast grilled"

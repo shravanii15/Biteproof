@@ -13,18 +13,19 @@ class AIUnavailable(Exception):
     """Message is safe to show to users."""
 
 
-def generate_json(prompt: str, schema: dict, image: tuple[str, str] | None = None) -> dict:
-    """`image` is (mime type, base64 data)."""
+def generate_json(prompt: str, schema: dict, images: list[tuple[str, str]] | tuple[str, str] | None = None) -> dict:
+    """Each image is (mime type, base64 data)."""
     key = os.environ.get("GEMINI_API_KEY")
     if not key:
         raise AIUnavailable("Menu scanning isn't set up yet")
     parts = [{"text": prompt}]
-    if image:
-        parts.append({"inline_data": {"mime_type": image[0], "data": image[1]}})
+    for mime, data in [images] if isinstance(images, tuple) else images or []:
+        parts.append({"inline_data": {"mime_type": mime, "data": data}})
     body = json.dumps({
         "contents": [{"parts": parts}],
         "generationConfig": {
             "temperature": 0,
+            "maxOutputTokens": 60000,
             "responseMimeType": "application/json",
             "responseSchema": schema,
         },
@@ -37,7 +38,7 @@ def generate_json(prompt: str, schema: dict, image: tuple[str, str] | None = Non
     )
     for attempt in (1, 2):
         try:
-            with urllib.request.urlopen(request, timeout=90) as response:
+            with urllib.request.urlopen(request, timeout=150) as response:
                 reply = json.load(response)
             return json.loads(reply["candidates"][0]["content"]["parts"][0]["text"])
         except urllib.error.HTTPError as error:

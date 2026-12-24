@@ -160,3 +160,13 @@ h1 { font-weight: 850; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .result { margin-bottom: 18px; }
 .result .total b { font-size: 3rem; }
+
+.proof { font-size: .72rem; font-weight: 800; padding: 2px 9px; border-radius: 99px; border: 1px solid var(--accent); color: var(--accent); }
+.proofs { list-style: none; padding: 0; margin: 14px 0; }
+.proofs li { padding: 9px 0; border-bottom: 1px solid var(--line); }
+.linkcta { display: block; text-align: center; text-decoration: none; }
+.ask { margin-top: 14px; }
+article.meal summary { color: var(--text); list-style: none; }
+article.meal summary::-webkit-details-marker { display: none; }
+article.meal summary::after { content: "tap for details ⌄"; font-size: .7rem; color: var(--dim); }
+article.meal details { margin: 0; }

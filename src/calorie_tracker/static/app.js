@@ -294,18 +294,19 @@ async function shrink(file) {
 
 function showMenu() {
   const results = h("div");
-  const input = h("input", { type: "file", accept: "image/*", hidden: true });
-  const pick = h("button", { className: "cta", onclick: () => input.click() }, scan ? "Scan another menu" : "📸 Take or choose a photo");
+  const input = h("input", { type: "file", accept: "image/*", multiple: true, hidden: true });
+  const pick = h("button", { className: "cta", onclick: () => input.click() }, scan ? "Scan another menu" : "📸 Take or choose photos");
   input.onchange = async () => {
-    if (!input.files[0]) return;
+    const files = [...input.files].slice(0, 4);
+    if (!files.length) return;
     pick.disabled = true;
     results.replaceChildren(h("div", { className: "card scanning" }, h("span", { className: "big" }, "🔍"),
-      h("p", {}, "Reading the menu and looking up every ingredient…"), h("p", { className: "dim" }, "About 15 seconds")));
+      h("p", {}, "Reading the menu and looking up every ingredient…"), h("p", { className: "dim" }, "A big menu can take a minute")));
     try {
-      const data = await shrink(input.files[0]);
-      scan = await api("/api/menu", { method: "POST", body: { mime_type: "image/jpeg", data } });
+      const [data, ...more] = await Promise.all(files.map(shrink));
+      scan = await api("/api/menu", { method: "POST", body: { mime_type: "image/jpeg", data, more } });
     } catch {
-      results.replaceChildren(h("p", { className: "dim" }, "Couldn't scan that one. Try a clear, straight photo."));
+      results.replaceChildren(h("p", { className: "dim" }, "Couldn't scan that one. Try clear, straight photos."));
       pick.disabled = false;
       return;
     }
@@ -313,8 +314,8 @@ function showMenu() {
   };
   app.replaceChildren(
     h("h1", {}, "Menu ", h("span", { className: "grad" }, "X-Ray")),
-    h("p", { className: "dim" }, "Estimates from USDA data for a typical serving. The restaurant's recipe may differ."),
-    h("p", { className: "dim" }, "Your photo goes to Google's free AI, which may use it to improve its products. Photograph only the menu."),
+    h("p", { className: "dim" }, "Pick up to 4 photos for long menus. Estimates use USDA data for a typical serving; the restaurant's recipe may differ."),
+    h("p", { className: "dim" }, "Photos go to Google's free AI, which may use them to improve its products. Photograph only the menu."),
     input, pick, results,
   );
   if (scan) drawDishes(results);
@@ -322,29 +323,100 @@ function showMenu() {
 
 const middle = (dish, key) => dish.typical[key];
 const GOALS = {
+  day: { label: "🎯 What should I order?", sort: (a, b) => middle(b, "protein_g") - middle(a, "protein_g") },
   protein: { label: "💪 Most protein", sort: (a, b) => middle(b, "protein_g") - middle(a, "protein_g") },
   ratio: { label: "⚡ Protein per kcal", sort: (a, b) => middle(b, "protein_g") / (middle(b, "kcal") || 1) - middle(a, "protein_g") / (middle(a, "kcal") || 1) },
   light: { label: "🥗 Lightest", sort: (a, b) => middle(a, "kcal") - middle(b, "kcal") },
 };
 
+// what is left of today's target, or null if there is no target
+async function leftToday() {
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  const end = new Date(start);
+  end.setDate(end.getDate() + 1);
+  const [{ targets }, meals] = await Promise.all([
+    api("/api/profile"), api(`/api/meals?start=${start.toISOString()}&end=${end.toISOString()}`)]);
+  if (!targets) return null;
+  const items = meals.flatMap((m) => m.items);
+  const sum = (key) => items.reduce((s, i) => s + i[key], 0);
+  return { kcal: Math.round(targets.kcal - sum("kcal")), protein: Math.max(0, Math.round(targets.protein_g - sum("protein_g"))) };
+}
+
 function drawDishes(results) {
-  if (!scan.dishes.length) return results.replaceChildren(h("p", { className: "dim" }, "I couldn't find dishes in that photo."));
-  const found = scan.dishes.filter((d) => d.items.length).sort(GOALS[goal].sort);
+  if (!scan.dishes.length) return results.replaceChildren(h("p", { className: "dim" }, "I couldn't find dishes in those photos."));
   const range = (dish, key) => `${Math.round(dish.low[key])}–${Math.round(dish.high[key])}`;
-  results.replaceChildren(
-    h("div", { className: "chips" }, Object.entries(GOALS).map(([key, { label }]) =>
-      h("button", { className: key === goal ? "pill on" : "pill", onclick: () => { goal = key; drawDishes(results); } }, label))),
-    ...found.map((dish, place) =>
-      h("article", { className: place === 0 ? "card meal best" : "card meal" },
-        h("div", { className: "row" }, h("strong", {}, `${place === 0 ? "🏆 " : ""}${dish.name}`), h("span", { className: `tag ${dish.confidence}` }, `${dish.confidence} confidence`)),
-        h("p", {}, h("span", { className: "kcal" }, `${range(dish, "kcal")} kcal`), "  ·  ", `${range(dish, "protein_g")} g protein`),
-        h("p", { className: "dim" }, `❓ ${dish.uncertainty}`),
-        dish.tip && h("p", { className: "dim" }, `💡 ${dish.tip}`),
-        h("details", {}, h("summary", {}, "What's in it"),
-          h("ul", {}, dish.items.map((i) => h("li", {}, i.name, h("div", { className: "dim" }, `about ${Math.round(i.grams)} g · USDA #${i.food_id}`)))),
-          dish.missing.length > 0 && h("p", { className: "dim" }, `Not counted (no USDA match): ${dish.missing.join(", ")}`)),
-        h("button", { className: "pill", onclick: (e) => logDish(dish, e.target) }, "I ate this"))),
+  const list = h("div");
+  const advice = h("div");
+  const search = h("input", { className: "search", type: "search", placeholder: "find a dish or ingredient 🔎", ariaLabel: "Search this menu" });
+  let left = null;
+
+  const card = (dish, best) => h("article", { className: best ? "card meal best" : "card meal" },
+    h("details", {},
+      h("summary", {}, h("strong", {}, `${best ? "🏆 " : ""}${dish.name}`),
+        h("div", {}, dish.items.length
+          ? [h("span", { className: "kcal" }, `${range(dish, "kcal")} kcal`), `  ·  ${range(dish, "protein_g")} g protein`]
+          : h("span", { className: "dim" }, "couldn't estimate this one"))),
+      h("p", { className: "dim" }, `${dish.confidence} confidence · ❓ ${dish.uncertainty}`),
+      dish.tip && h("p", { className: "dim" }, `💡 ${dish.tip}`),
+      h("ul", {}, dish.items.map((i) => h("li", {}, i.name,
+        h("div", { className: "dim" }, `about ${Math.round(i.grams)} g `, proofButton(i.food_id, i.grams))))),
+      dish.missing.length > 0 && h("p", { className: "dim" }, `Not counted (no USDA match): ${dish.missing.join(", ")}`),
+      dish.items.length > 0 && h("button", { className: "pill", onclick: (e) => logDish(dish, e.target) }, "I ate this")));
+
+  const draw = () => {
+    const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
+    const text = (d) => [d.name, d.description, ...d.items.map((i) => i.name)].join(" ").toLowerCase();
+    let found = scan.dishes.filter((d) => words.every((w) => text(d).includes(w)));
+    const estimated = found.filter((d) => d.items.length).sort(GOALS[goal].sort);
+    let ordered = estimated;
+    advice.replaceChildren();
+    if (goal === "day") {
+      if (!left) {
+        advice.replaceChildren(h("button", { className: "card setup", onclick: () => show("me") }, "Set your daily target to get a suggestion →"));
+      } else {
+        const fits = estimated.filter((d) => d.typical.kcal <= left.kcal);
+        ordered = [...fits, ...estimated.filter((d) => !fits.includes(d)).sort(GOALS.light.sort)];
+        advice.replaceChildren(h("div", { className: "card" }, left.kcal > 0
+          ? `You have about ${left.kcal} kcal and ${left.protein} g protein left today. ${fits.length} dish${fits.length === 1 ? "" : "es"} fit, most protein first.`
+          : "You've reached today's target. It's fine to eat if you're hungry; lighter dishes are listed first."));
+      }
+    }
+    const rest = found.filter((d) => !d.items.length);
+    const best = goal !== "day" || (left && ordered[0] && ordered[0].typical.kcal <= left.kcal);
+    list.replaceChildren(...ordered.map((d, n) => card(d, best && n === 0 && !words.length)), ...rest.map((d) => card(d, false)));
+    if (!found.length) list.replaceChildren(h("p", { className: "dim" }, "Nothing on this menu matches that."));
+  };
+
+  const chips = h("div", { className: "chips" });
+  const drawChips = () => chips.replaceChildren(...Object.entries(GOALS).map(([key, { label }]) =>
+    h("button", { className: key === goal ? "pill on" : "pill", onclick: () => { goal = key; drawChips(); draw(); } }, label)));
+  search.oninput = draw;
+  results.replaceChildren(h("p", { className: "dim note" }, `Found ${scan.dishes.length} dishes. Missing some? Scan closer photos of those sections.`),
+    search, chips, advice, list);
+  drawChips();
+  draw();
+  leftToday().then((value) => { left = value; draw(); }).catch(() => {});
+}
+
+// Proof: where a number comes from, with the sum and a link to the source.
+function proofButton(foodId, grams) {
+  return h("button", { type: "button", className: "proof", onclick: () => showProof(foodId, grams) }, "✓ proof");
+}
+
+async function showProof(foodId, grams) {
+  const food = await api(`/api/foods/${foodId}`);
+  const source = { foundation_food: "Foundation (lab analysed)", sr_legacy_food: "SR Legacy", survey_fndds_food: "Survey (FNDDS)" }[food.data_type] || food.data_type;
+  const line = (label, key, unit) => h("li", { className: "row" }, h("span", {}, label),
+    h("span", {}, `${Math.round(food[key] * 10) / 10} × ${Math.round(grams)} / 100 = `, h("strong", {}, `${Math.round(food[key] * grams / 10) / 10} ${unit}`)));
+  sheet.replaceChildren(
+    h("div", { className: "row" }, h("h2", {}, "Proof"), h("button", { ariaLabel: "Close", onclick: () => sheet.close() }, "✕")),
+    h("p", {}, food.name),
+    h("p", { className: "dim" }, `USDA FoodData Central #${food.food_id} · ${source}. Values per 100 g × your grams.`),
+    h("ul", { className: "proofs" }, line("Calories", "kcal", "kcal"), line("Protein", "protein_g", "g"), line("Carbs", "carbs_g", "g"), line("Fat", "fat_g", "g")),
+    h("a", { className: "cta linkcta", href: `https://fdc.nal.usda.gov/food-details/${food.food_id}/nutrients`, target: "_blank", rel: "noopener" }, "Open the USDA entry ↗"),
   );
+  sheet.showModal();
 }
 
 async function logDish(dish, button) {
@@ -384,7 +456,7 @@ async function scanPlate(file) {
   }
   if (!screen.isConnected) return; // the user moved on
   const dish = plateScan.dishes[0];
-  if (!dish || !dish.items.length) {
+  if (!dish || !(dish.items.length || dish.question)) {
     screen.replaceChildren(h("p", { className: "dim" }, "I couldn't spot food there. Try from above, in good light."), snapButton());
     return;
   }
@@ -413,7 +485,7 @@ function reviewPlate(screen, dish) {
         update();
       };
       return h("div", { className: "card food" }, h("span", { className: "face" }, emojiFor(item.name)),
-        h("span", { className: "grow" }, item.name, h("div", { className: "dim" }, `USDA #${item.food_id}`)),
+        h("span", { className: "grow" }, item.name, h("div", { className: "dim" }, `USDA #${item.food_id} `, proofButton(item.food_id, item.grams))),
         grams, h("span", { className: "dim" }, "g"),
         h("button", { ariaLabel: `Remove ${item.name}`, onclick: () => { items = items.filter((i) => i !== item); draw(); update(); } }, "✕"));
     }));
@@ -434,7 +506,25 @@ function reviewPlate(screen, dish) {
     toast("Logged ✅");
     show("today");
   };
-  screen.replaceChildren(total,
+  // one question about what a photo can't show; the answer adds a USDA item
+  let extra = null;
+  const ask = dish.question && h("div", { className: "card ask" }, h("strong", {}, `🤔 ${dish.question.text}`));
+  if (ask) {
+    const chips = dish.question.options.map((option) => {
+      const chip = h("button", { className: "pill", ariaPressed: "false" }, option.label);
+      chip.onclick = () => {
+        items = items.filter((i) => i !== extra);
+        extra = option.item ? { ...option.item, edited: false } : null;
+        if (extra) items.push(extra);
+        chips.forEach((c) => { c.classList.toggle("on", c === chip); c.ariaPressed = String(c === chip); });
+        draw();
+        update();
+      };
+      return chip;
+    });
+    ask.append(h("div", { className: "chips" }, chips));
+  }
+  screen.replaceChildren(total, ask || "",
     h("p", { className: "dim note" }, `Check the amounts, then log. ❓ ${dish.uncertainty}`),
     list,
     dish.missing.length ? h("p", { className: "dim note" }, `Not counted (no USDA match): ${dish.missing.join(", ")}. Add it with search.`) : "",
@@ -456,7 +546,7 @@ function mealCard(meal) {
     h("ul", {}, meal.items.map((i) =>
       h("li", {},
         h("div", { className: "row" }, h("span", {}, `${emojiFor(i.name)} ${i.name}`), h("span", { className: "kcal" }, `${Math.round(i.kcal)} kcal`)),
-        h("div", { className: "dim" }, `${i.unit === "g" ? "" : `${i.amount} × ${friendly(i.unit)} · `}${Math.round(i.grams)} g · USDA #${i.food_id} `,
+        h("div", { className: "dim" }, `${i.unit === "g" ? "" : `${i.amount} × ${friendly(i.unit)} · `}${Math.round(i.grams)} g · USDA #${i.food_id} `, proofButton(i.food_id, i.grams), " ",
           i.confidence !== "high" && h("span", { className: "tag" }, `${Math.round(i.grams_low)}–${Math.round(i.grams_high)} g`))))),
   );
 }
