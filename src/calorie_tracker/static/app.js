@@ -435,9 +435,7 @@ function celebrate() {
   }
 }
 
-// Moving between screens: colour bursts out of the tapped tab, the screen's icon
-// pops, and the burst opens onto the new page while its pieces settle into place.
-const BURSTS = { today: "🍽️", menu: "📸", add: "😋", craving: "🤤", progress: "📅", me: "✨" };
+// A new screen fades up gently once its content arrives.
 let shownTab = null;
 let entering = false;
 new MutationObserver(() => {
@@ -448,25 +446,10 @@ new MutationObserver(() => {
   entering = false;
 }).observe(app, { childList: true });
 
-function burst() {
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const button = nav.querySelector(`[data-tab="${tab === "craving" ? "add" : tab}"]`);
-  const from = button.getBoundingClientRect();
-  const layer = h("div", { className: "burst", ariaHidden: "true" }, h("span", {}, BURSTS[tab]));
-  layer.style.setProperty("--x", `${from.left + from.width / 2}px`);
-  layer.style.setProperty("--y", `${from.top + from.height / 2}px`);
-  document.querySelector(".burst")?.remove();
-  document.body.append(layer);
-  setTimeout(() => layer.remove(), 750);
-}
-
 function markTab() {
-  if (shownTab && tab !== shownTab) {
-    entering = true;
-    burst();
-  }
+  if (shownTab && tab !== shownTab) entering = true;
   shownTab = tab;
-for (const b of nav.children) b.toggleAttribute("aria-current", b.dataset.tab === tab);
+  for (const b of nav.children) b.toggleAttribute("aria-current", b.dataset.tab === tab);
 }
 
 function show(next) {
