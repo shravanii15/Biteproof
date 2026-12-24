@@ -35,19 +35,25 @@ PUSH_HOSTS = ("fcm.googleapis.com", "push.services.mozilla.com", "push.apple.com
 # about logging, never about how much someone ate
 LINES = {
     "breakfast": [
-        "Good morning ☀️ What's on your plate today? A quick snap and you're set.",
-        "Start the day your way. Log breakfast while it's fresh in mind.",
-        "Morning! A minute now keeps your whole day on track.",
+        "Coffee doesn't count as a personality. What did you eat? ☕",
+        "Your toast called. It wants to be remembered 🍞",
+        "Plot twist: you actually had breakfast today? Show me 👀",
+        "Good morning, main character. What's fuelling the episode? 🎬",
+        "I've been up for hours waiting for egg news 🍳",
     ],
     "lunch": [
-        "Lunchtime 🍽️ Take a breather, enjoy it, then log it.",
-        "Halfway through the day. What did lunch look like?",
-        "A quick photo of your lunch is all it takes.",
+        "That desk salad won't log itself 🥗",
+        "Spill. Not the soup, the lunch details 🍜",
+        "Your lunch had a great run. Give it a proper send-off 🌯",
+        "I smelled something good and I have questions 🕵️",
+        "Meeting could've been an email. Lunch should be a photo 📸",
     ],
     "dinner": [
-        "Good evening 🌙 Add dinner to round off your day.",
-        "How was dinner? Log it and see where today landed.",
-        "One last check-in: add tonight's meal when you're ready.",
+        "Tonight's episode: what was on the plate? 🍿",
+        "Chef's kiss or cereal over the sink? No judgement 🥣",
+        "Dinner tea, please. I'm all ears 🫖",
+        "You ate. I saw nothing. Help me out 🙈",
+        "Last call for today's food gossip 🌙",
     ],
 }
 Slot = Literal["breakfast", "lunch", "dinner"]
@@ -194,7 +200,7 @@ def test_notification(user: dict = Depends(auth.current_user)) -> dict[str, int]
     sent = 0
     for row in rows:
         try:
-            if _push(row, "Bitey", "Hi, it's Bitey 👋 I'll give you a gentle nudge at meal times."):
+            if _push(row, "Bitey 🐣", "It's Bitey 👋 I'll be nosy at meal times. Politely."):
                 sent += 1
             else:
                 _forget(user["user_id"], row["endpoint"])
@@ -237,7 +243,7 @@ def send_due(now: datetime) -> dict[str, int]:
                 continue
             line = LINES[slot][now.toordinal() % len(LINES[slot])]
             try:
-                if _push(row, "Bitey", line):
+                if _push(row, "Bitey 🐣", line):
                     counts["sent"] += 1
                 else:
                     _forget(row["user_id"], row["endpoint"])
