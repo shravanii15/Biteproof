@@ -595,7 +595,7 @@ function showMenu() {
     results.replaceChildren(h("div", { className: "card scanning" }, h("span", { className: "big" }, "🔍"),
       h("p", {}, "Reading the menu and looking up every ingredient…"), h("p", { className: "dim" }, "A big menu can take a minute")));
     try {
-      const [data, ...more] = await Promise.all(files.map(shrink));
+      const [data, ...more] = await Promise.all(files.map((file) => shrink(file)));
       scan = await api("/api/menu", { method: "POST", body: { mime_type: "image/jpeg", data, more } });
     } catch {
       results.replaceChildren(h("p", { className: "dim" }, "Couldn't scan that one. Try clear, straight photos."));
