@@ -65,6 +65,7 @@ dialog > p { margin: 12px 0; text-align: center; }
 #toast.show { transform: translateX(-50%); }
 .login { min-height: 80dvh; display: flex; flex-direction: column; justify-content: center; gap: 22px; }
 .login h1 { font-size: 3.4rem; }
+.link { color: var(--sky); }
 .brand { font-weight: 800; font-size: 1.3rem; color: var(--lime); }
 
 @keyframes rise { from { opacity: 0; transform: translateY(12px); } }

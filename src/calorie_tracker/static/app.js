@@ -58,7 +58,8 @@ async function showLogin() {
       h("h1", {}, "eat.", h("br"), "log.", h("br"), h("span", { className: "grad" }, "no guessing.")),
       h("p", { className: "dim" }, "Calories and macros from real USDA food data, not made-up AI numbers. Free."),
       button,
-      h("p", { className: "dim" }, "We store your first name and your meals. Delete everything any time."),
+      h("p", { className: "dim" }, "We store your first name and your meals. Delete everything any time. ",
+        h("a", { href: "/privacy.html", className: "link" }, "Privacy policy")),
     ),
   );
   const { google_client_id } = await (await fetch("/api/config")).json();
@@ -277,7 +278,7 @@ function showMe() {
   app.replaceChildren(
     h("h1", {}, `yo, ${userName}`),
     h("h2", {}, "Your data"),
-    h("div", { className: "card" }, h("p", {}, "Only you can see your meals."),
+    h("div", { className: "card" }, h("p", {}, "Your meals are private to your account. ", h("a", { href: "/privacy.html", className: "link" }, "Privacy policy")),
       h("p", { className: "dim" }, "Nutrition data: USDA FoodData Central. This app gives estimates, not medical advice.")),
     h("h2", {}, "Put it on your home screen"),
     h("div", { className: "card dim" }, "iPhone: Share → Add to Home Screen. Android: ⋮ → Add to Home screen."),
