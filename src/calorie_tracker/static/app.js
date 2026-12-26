@@ -456,6 +456,7 @@ function markTab() {
 function show(next) {
   tab = next;
   markTab();
+  scrollTo(0, 0); // otherwise the new screen opens wherever the last one was scrolled to
   ({ today: showToday, add: showAdd, menu: showMenu, progress: showProgress, passport: showPassport, me: showMe })[tab]();
 }
 
